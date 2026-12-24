@@ -1,9 +1,9 @@
 import { sound } from '../lib/audio';
-import { takePhoto } from '../lib/film-camera';
+import { samplesFor, takePhoto } from '../lib/film-camera';
 import type { SceneFactory } from '../lib/lesson';
 import { progress } from '../lib/progress';
 import { Stage } from '../lib/stage';
-import { createVillage } from '../lib/village';
+import { createVillage, lightVillage } from '../models/village';
 import { APERTURES, FILMS, SHUTTERS, isFrozen, isTrail, stopsOff, verdict, type Settings } from '../physics/exposure';
 
 type Subject = 'gatto' | 'girandola' | 'faro';
@@ -26,6 +26,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   const stage = new Stage(host, { aspect: 1.35, fov: 40, orbit: { yaw: 0.3, pitch: 0.1 } });
   const village = createVillage();
   stage.scene.add(village.scene);
+  lightVillage(stage);
   stage.fly([0, 1.9, 4.6], [0, 1.85, 0], 0);
 
   host.insertAdjacentHTML('beforeend', `
@@ -94,26 +95,34 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
     }
   };
 
+  /** Cambia a ogni scatto e a ogni passo: una foto rimasta a metà si butta via. */
+  let roll = 0;
   const shoot = async () => {
+    const mine = ++roll;
     frozen = true;
     say('');
     sound.shutter();
     controls.clear();
     finder.classList.add('is-shut');
     await stage.wait(0.12);
-    const photo = takePhoto(stage.renderer, {
+    stage.paused = true;
+    const apertureRadius = APERTURE_RADIUS / settings.aperture.f;
+    const photo = await takePhoto(stage.renderer, {
       scene: stage.scene,
       camera: stage.camera,
       pose: village.update,
       time,
       shutterSeconds: settings.shutter.seconds,
-      apertureRadius: APERTURE_RADIUS / settings.aperture.f,
+      apertureRadius,
+      samples: samplesFor(settings.shutter.seconds, apertureRadius, stage.look.quality === 0),
       focusDistance: Math.abs(village.focus[subject].clone().applyMatrix4(stage.camera.matrixWorldInverse).z),
       stops: stops(),
       grain: [0.04, 0.12, 0.34][FILMS.indexOf(settings.film)]!,
       crop: finder.clientHeight / host.clientHeight,
     });
+    stage.paused = false;
     await stage.wait(Math.min(0.4, settings.shutter.seconds));
+    if (mine !== roll) return;
     finder.classList.replace('is-shut', 'is-dim');
     printImage.src = photo;
     caption.textContent = `${settings.shutter.label} di secondo, ${settings.aperture.label}, pellicola da ${settings.film.label}`;
@@ -175,6 +184,8 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
 
   return {
     enter(next) {
+      roll++;
+      finder.classList.remove('is-shut');
       step = next;
       const { shutter, aperture, automatic } = setup();
       settings = { shutter: SHUTTERS[shutter]!, aperture: APERTURES[aperture]!, film: FILMS[0]! };

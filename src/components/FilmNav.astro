@@ -2,14 +2,14 @@
 /** Il menu è un pezzo di pellicola: un fotogramma per lezione. */
 import { LESSONS, lessonNumber, type LessonSlug } from '../data/lessons';
 import { url } from '../lib/url';
+import Fotino from './Fotino.astro';
 import Frame from './Frame.astro';
-import Lumi from './Lumi.astro';
 import SoundToggle from './SoundToggle.astro';
 interface Props { current: LessonSlug | 'album' }
 const { current } = Astro.props;
 ---
 <header class="film nav on-dark">
-  <a class="brand" href={url()}><Lumi /><span>Acchiappaluce</span></a>
+  <a class="brand" href={url()}><Fotino pose="viso" width={56} /><span>Acchiappaluce</span></a>
   <nav aria-label="Lezioni">
     <ol>
       {LESSONS.map((lesson) => (
@@ -41,7 +41,7 @@ const { current } = Astro.props;
 <style>
   .nav { display: flex; align-items: center; gap: clamp(0.75rem, 2vw, 2rem); padding-inline: clamp(0.75rem, 2vw, 1.5rem); height: 5.25rem; color: #fff; }
   .brand { display: flex; align-items: center; gap: 0.5rem; font: 400 1.15rem/1 var(--display); text-decoration: none; }
-  .brand :global(.lumi) { width: 2.3rem; height: 2.3rem; }
+  .brand :global(.fotino) { width: 3rem; height: auto; }
   /* relative: le etichette nascoste restano dentro la striscia e non allargano la pagina */
   nav { position: relative; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   ol { display: flex; gap: 0.4rem; justify-content: safe center; padding: 0.35rem; width: max-content; min-width: 100%; }

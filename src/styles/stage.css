@@ -10,20 +10,27 @@
 
 .labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
 .label {
-  position: absolute; left: 0; top: 0; padding: 0.2rem 0.6rem 0.25rem; border-radius: 0.35rem;
+  position: absolute; left: 0; top: 0; padding: 0.25rem 0.8rem 0.3rem; border-radius: 1rem;
   background: var(--ink); color: #fff; font-size: 0.95rem; font-weight: 700; line-height: 1.25;
   white-space: nowrap; will-change: transform;
 }
 
+.stage .fotino-spot { position: absolute; z-index: 3; left: 0.75rem; top: 0.75rem; width: 8.5rem; height: 9.5rem; pointer-events: none; }
+.stage .fotino-spot canvas { inset: -25%; width: 150%; height: 150%; max-width: none; }
+
 .bubble {
-  position: absolute; z-index: 3; left: 1rem; top: 1rem; display: flex; align-items: center; gap: 0.75rem;
-  max-width: min(27rem, calc(100% - 2rem)); padding: 0.6rem 1.1rem 0.65rem 0.6rem;
-  background: #fff; color: var(--ink); border-radius: 2.2rem 2.2rem 2.2rem 0.5rem; line-height: 1.35;
-  box-shadow: 0 4px 0 rgb(43 18 56 / 0.28); pointer-events: none;
+  position: absolute; z-index: 3; left: 9.4rem; top: 1.6rem;
+  max-width: min(23rem, calc(100% - 10.4rem)); padding: 0.85rem 1.3rem 0.95rem;
+  background: #fff; color: var(--ink); border-radius: 1.7rem; font-size: 1.1rem; line-height: 1.35;
+  box-shadow: 0 0.6rem 1.6rem rgb(43 18 56 / 0.2); pointer-events: none; transform-origin: 0 2rem;
 }
-.bubble .lumi { width: 3.1rem; height: 3.1rem; flex: none; }
-.bubble.is-talking { animation: bubble-in 260ms cubic-bezier(0.3, 1.5, 0.5, 1); }
-@keyframes bubble-in { from { transform: scale(0.9); opacity: 0; } }
+/* La punta del fumetto, curva verso la bocca di Fotino. */
+.bubble::before {
+  content: ''; position: absolute; left: -1.15rem; top: 1.35rem; width: 1.7rem; height: 1.7rem;
+  background: radial-gradient(circle at 0 0, transparent 1.15rem, #fff 1.2rem);
+}
+.bubble.is-talking { animation: bubble-in 320ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes bubble-in { from { transform: scale(0.7); opacity: 0; } }
 
 .flash { position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; pointer-events: none; }
 
@@ -40,36 +47,40 @@
   appearance: none; width: 100%; height: 2.5rem; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y;
 }
 .slider input::-webkit-slider-runnable-track {
-  height: 0.75rem; border-radius: 1rem;
-  background: linear-gradient(90deg, var(--tint) var(--fill), rgb(255 255 255 / 0.28) var(--fill));
+  height: 1.05rem; border-radius: 1rem;
+  background: linear-gradient(90deg, var(--tint) var(--fill), #573a6b var(--fill)); box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.22);
 }
-.slider input::-moz-range-track { height: 0.75rem; border-radius: 1rem; background: rgb(255 255 255 / 0.28); }
-.slider input::-moz-range-progress { height: 0.75rem; border-radius: 1rem; background: var(--tint); }
+.slider input::-moz-range-track { height: 1.05rem; border-radius: 1rem; background: #573a6b; }
+.slider input::-moz-range-progress { height: 1.05rem; border-radius: 1rem; background: var(--tint); }
 .slider input::-webkit-slider-thumb {
-  appearance: none; width: 2.1rem; height: 2.1rem; margin-top: -0.68rem; border-radius: 50%;
-  border: 0.34rem solid #fff; background: var(--ink); box-shadow: 0 2px 0 rgb(0 0 0 / 0.4);
+  appearance: none; width: 2.4rem; height: 2.4rem; margin-top: -0.72rem; border-radius: 50%;
+  border: 0; background: radial-gradient(circle at 50% 50%, var(--ink) 0 0.42rem, transparent 0.47rem), #fff; box-shadow: 0 4px 0 #b5a6c6, 0 6px 8px rgb(0 0 0 / 0.35);
 }
-.slider input::-moz-range-thumb { width: 1.45rem; height: 1.45rem; border-radius: 50%; border: 0.34rem solid #fff; background: var(--ink); }
+.slider input::-moz-range-thumb { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 0; background: radial-gradient(circle at 50% 50%, var(--ink) 0 0.42rem, transparent 0.47rem), #fff; box-shadow: 0 4px 0 #b5a6c6; }
 .slider input:focus-visible { outline: none; box-shadow: none; }
 .slider input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--tint); outline-offset: 3px; }
 .slider input:focus-visible::-moz-range-thumb { outline: 3px solid var(--tint); outline-offset: 3px; }
 .slider input:disabled { opacity: 0.4; cursor: not-allowed; }
 .ends { display: flex; justify-content: space-between; font-size: 0.95rem; line-height: 1.2; }
 
-.options { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .option {
-  display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0.3rem 0.8rem;
-  border: 2px solid rgb(255 255 255 / 0.55); border-radius: 0.5rem; line-height: 1.15; cursor: pointer; font-weight: 700;
+  --key: #573a6b;
+  display: grid; place-items: center; min-width: 3rem; min-height: 2.75rem; padding: 0.35rem 0.95rem 0.4rem;
+  border-radius: 0.95rem; background: var(--key); box-shadow: 0 5px 0 color-mix(in oklab, var(--key), black 40%), inset 0 2px 0 rgb(255 255 255 / 0.16);
+  line-height: 1.15; cursor: pointer; font-weight: 700; user-select: none; touch-action: manipulation;
+  transition: transform 90ms, box-shadow 90ms;
 }
 .option small { font-size: 0.85rem; font-weight: 400; }
-.option:hover { background: rgb(255 255 255 / 0.16); }
-input:checked + .option { background: #fff; color: var(--ink); border-color: #fff; }
+.option:hover { --key: #6b4a82; }
+.option:active, input:checked + .option { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in oklab, var(--key), black 40%); }
+input:checked + .option { --key: #fff; color: var(--ink); }
 input:focus-visible + .option { outline: 3px solid #fff; outline-offset: 3px; }
 .option.is-found::after { content: '✓'; position: absolute; }
 .option.is-found { position: relative; padding-right: 1.9rem; }
 .option.is-found::after { right: 0.6rem; }
 .option.is-wrong { text-decoration: line-through; opacity: 0.6; }
-.option.is-right, input:checked + .option.is-right { background: var(--ok); border-color: #fff; color: #fff; }
+.option.is-right, input:checked + .option.is-right { --key: var(--ok); color: #fff; }
 
 .readout { text-align: center; }
 .readout output { display: block; min-width: 6.5rem; font: 400 1.6rem/1.2 var(--display); }
@@ -79,14 +90,15 @@ input:focus-visible + .option { outline: 3px solid #fff; outline-offset: 3px; }
 @media (max-width: 60rem) {
   .controls { gap: 0.75rem 1.25rem; padding-inline: 1rem; }
   .slider { flex: 1 1 100%; }
-  .bubble { left: 0.6rem; top: 0.6rem; font-size: 1rem; }
-  .bubble .lumi { width: 2.5rem; height: 2.5rem; }
+  .stage .fotino-spot { left: 0.2rem; top: 0.2rem; width: 6rem; height: 6.75rem; }
+  .bubble { left: 6.5rem; top: 0.8rem; max-width: calc(100% - 7.2rem); padding: 0.6rem 1rem 0.7rem; font-size: 1rem; }
+  .bubble::before { top: 0.9rem; }
 }
 
 /* Lezione 3: il mirino. */
 .viewfinder {
   position: absolute; z-index: 1; inset: 0; margin: auto; height: 88%; max-width: 94%; aspect-ratio: 4 / 3;
-  border-radius: 0.6rem; box-shadow: 0 0 0 100vmax var(--ink); overflow: visible; pointer-events: none;
+  border-radius: 1.4rem; box-shadow: 0 0 0 100vmax var(--ink); overflow: visible; pointer-events: none;
 }
 .focus-ring { display: none; position: absolute; width: 4.5rem; height: 4.5rem; translate: -50% -50%; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgb(43 18 56 / 0.5), inset 0 0 0 2px rgb(43 18 56 / 0.5); }
 .has-focus .focus-ring { display: block; }

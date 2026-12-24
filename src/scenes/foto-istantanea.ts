@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { sound } from '../lib/audio';
 import { readTarget } from '../lib/film-camera';
@@ -7,6 +6,9 @@ import type { SceneFactory } from '../lib/lesson';
 import { photoTexture } from '../lib/photo';
 import { progress } from '../lib/progress';
 import { Stage, clamp01, lerp, matte, mesh, reducedMotion, smooth, type Vec } from '../lib/stage';
+import { glass, metal } from '../engine/materials';
+import { createInstantCamera } from '../models/instant-camera';
+import { roundBox, turned } from '../models/kit';
 import { LIGHTS, dyesThatRise, resultColour, temperatureLook, type Temperature } from '../physics/instant';
 
 /** La foto: cornice bianca con il bordo largo in basso. */
@@ -65,41 +67,31 @@ const createInstantMaterial = (photo: THREE.Texture) => new THREE.ShaderMaterial
 
 const scene: SceneFactory = ({ host, controls, complete, say }) => {
   const stage = new Stage(host, { aspect: 1.45, fov: 34, orbit: { yaw: 0.8, pitch: 0.35 } });
-  stage.studioLight('#ffd34d', 0.45);
-  stage.scene.add(new THREE.HemisphereLight('#ffffff', '#ffc94a', 1));
-  stage.scene.add(mesh(new THREE.CircleGeometry(40, 48), new THREE.ShadowMaterial({ color: '#7a4a00', opacity: 0.22 }), [0, 0, 0], [-Math.PI / 2, 0, 0]));
+  stage.atmosphere({
+    sky: { top: '#ffffff', middle: '#fbf6f2', bottom: '#ffe9b8' },
+    ambient: 0.72,
+    key: { from: [-5, 9, 7], color: '#fff6e8', power: 1.9, reach: 8, soft: 6 },
+    back: { from: [6, 5, -7], color: '#ffc9ea', power: 2 },
+  });
+  Object.assign(stage.look.grade, { exposure: 1, contact: 0.5, contactStrength: 0.95, bloom: 0.28, threshold: 1.4, saturation: 1.14, contrast: 1.1, vignette: 0.14 });
+  stage.backdrop('#ffc21f', { radius: 24, height: 22 });
   host.insertAdjacentHTML('beforeend', '<div class="flash" aria-hidden="true"></div>');
   const flash = host.querySelector<HTMLElement>('.flash')!;
 
   // ───── La macchina istantanea ─────
-  const camera = new THREE.Group();
-  const shell = matte('#fffaf2', { roughness: 0.5 });
-  const dark = matte('#2b2036', { roughness: 0.45 });
-  camera.add(mesh(new RoundedBoxGeometry(3.7, 0.85, 3, 5, 0.16), shell, [0, 0.45, 0]));
-  camera.add(mesh(new RoundedBoxGeometry(3.7, 2.1, 1.9, 6, 0.32), shell, [0, 1.75, -0.5]));
-  camera.add(mesh(new RoundedBoxGeometry(3.3, 1.66, 0.2, 5, 0.09), dark, [0, 1.8, 0.42]));
-  camera.add(mesh(new RoundedBoxGeometry(2.5, 0.12, 0.2, 2, 0.04), matte('#140d1a'), [0, 0.52, 1.44]));
-  camera.add(mesh(new RoundedBoxGeometry(3.74, 0.16, 2.92, 3, 0.06), matte('#62bdf3', { roughness: 0.5 }), [0, 0.14, 0]));
-  for (const [radius, depth, z, colour] of [[0.72, 0.26, 0.6, '#f4f1f8'], [0.6, 0.3, 0.68, '#1d1426'], [0.42, 0.34, 0.7, '#3a2b49']] as const) {
-    camera.add(mesh(new THREE.CylinderGeometry(radius, radius, depth, 48), matte(colour, { roughness: 0.35 }), [0, 1.78, z], [Math.PI / 2, 0, 0]));
-  }
-  const glass = mesh(new THREE.SphereGeometry(0.4, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: '#2f6fd8', roughness: 0.05, metalness: 0.3, clearcoat: 1 }), [0, 1.78, 0.84], [Math.PI / 2, 0, 0]);
-  glass.scale.y = 0.4;
-  camera.add(glass);
-  const bulb = new THREE.MeshStandardMaterial({ color: '#fff8dc', emissive: '#fff3b0', emissiveIntensity: 0.15, roughness: 0.25 });
-  camera.add(mesh(new RoundedBoxGeometry(0.72, 0.5, 0.16, 3, 0.05), bulb, [1.12, 2.25, 0.52]));
-  camera.add(mesh(new RoundedBoxGeometry(0.44, 0.38, 0.14, 3, 0.05), matte('#0f0a14', { roughness: 0.1 }), [-1.2, 2.28, 0.52]));
-  const redButton = mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.18, 32), matte('#e2241c', { roughness: 0.35 }), [-1.2, 1.38, 0.56], [Math.PI / 2, 0, 0]);
-  camera.add(redButton);
+  const instant = createInstantCamera();
+  const { group: camera, button: redButton, bulb } = instant;
+  const dark = matte('#3d2a55', { roughness: 0.45, rim: 0.4 });
   stage.scene.add(camera);
+  let effort = 0;
 
   // ───── La foto ─────
   const photo = photoTexture();
   const cardMaterial = createInstantMaterial(photo);
   const card = new THREE.Group();
-  card.add(mesh(new RoundedBoxGeometry(CARD.width, CARD.height, 0.05, 3, 0.02), matte('#ffffff', { roughness: 0.6 })));
+  card.add(mesh(roundBox(CARD.width, CARD.height, 0.07, 0.035, 3), matte('#fffdf8', { roughness: 0.55 })));
   const picture = new THREE.Mesh(new THREE.PlaneGeometry(CARD.image, CARD.image), cardMaterial);
-  picture.position.set(0, CARD.imageY, 0.03);
+  picture.position.set(0, CARD.imageY, 0.038);
   card.add(picture);
   stage.scene.add(card);
 
@@ -110,8 +102,8 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
     const group = new THREE.Group();
     group.userData.layer = layer.value;
     const clear = layer.value === 'finestra';
-    group.add(mesh(new RoundedBoxGeometry(3.6, 0.12, 3.6, 2, 0.03), matte(layer.colour, { roughness: 0.4, transparent: clear, opacity: clear ? 0.45 : 1 })));
-    if (layer.dye) group.add(mesh(new RoundedBoxGeometry(3.6, 0.1, 3.6, 2, 0.03), matte(layer.dye, { roughness: 0.4 }), [0, -0.12, 0]));
+    group.add(mesh(roundBox(3.6, 0.15, 3.6, 0.07, 4), clear ? glass('#dff4ff', 0.4) : matte(layer.colour, { roughness: 0.32, rim: 0.4, glow: 0.12 })));
+    if (layer.dye) group.add(mesh(roundBox(3.56, 0.11, 3.56, 0.05, 4), matte(layer.dye, { roughness: 0.28, rim: 0.4, glow: 0.2 }), [0, -0.13, 0]));
     sandwich.add(group);
     return { ...layer, group };
   });
@@ -120,27 +112,27 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
 
   // ───── I rulli ─────
   const press = new THREE.Group();
-  const steel = new THREE.MeshStandardMaterial({ color: '#dde2ea', roughness: 0.25, metalness: 0.8 });
+  const steel = metal('#eceff6', 0.2);
   const rollers = [1, -1].map((side) => {
     const roller = new THREE.Group();
     roller.position.set(0, 1.2 + side * 0.4, 0);
-    roller.add(mesh(new THREE.CylinderGeometry(0.34, 0.34, 3.2, 36), steel, [0, 0, 0], [Math.PI / 2, 0, 0]));
+    roller.add(mesh(turned([[0, -1.6], [0.34, -1.6], [0.34, 1.6], [0, 1.6]], 0.06, 48), steel, [0, 0, 0], [Math.PI / 2, 0, 0]));
     // Una riga scura fa vedere che gira.
-    roller.add(mesh(new THREE.BoxGeometry(0.05, 0.7, 3.21), matte('#8792a3')));
+    roller.add(mesh(roundBox(0.06, 0.69, 3.0, 0.02), matte('#ff7a5c', { roughness: 0.4 })));
     for (const z of [-1.7, 1.7]) roller.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 16), dark, [0, 0, z], [Math.PI / 2, 0, 0]));
     press.add(roller);
     return roller;
   });
-  for (const z of [-1.86, 1.86]) press.add(mesh(new RoundedBoxGeometry(0.5, 2.1, 0.16, 3, 0.05), dark, [0, 1.05, z]));
+  for (const z of [-1.86, 1.86]) press.add(mesh(roundBox(0.7, 2.25, 0.26, 0.12, 5), dark, [0, 1.05, z]));
   const feed = new THREE.Group();
   const FEED = { width: 2.6, length: 3.2, pod: 0.5 };
-  feed.add(mesh(new RoundedBoxGeometry(FEED.length, 0.05, FEED.width, 2, 0.02), dark, [-FEED.length / 2, -0.07, 0]));
-  const cover = mesh(new RoundedBoxGeometry(FEED.length, 0.03, FEED.width, 2, 0.01), new THREE.MeshPhysicalMaterial({ color: '#e9f7ff', transparent: true, opacity: 0.22, roughness: 0.05, depthWrite: false }), [-FEED.length / 2, 0.06, 0]);
+  feed.add(mesh(roundBox(FEED.length, 0.05, FEED.width, 0.02), dark, [-FEED.length / 2, -0.07, 0]));
+  const cover = mesh(roundBox(FEED.length, 0.03, FEED.width, 0.01), glass('#e9f7ff', 0.22), [-FEED.length / 2, 0.06, 0]);
   cover.castShadow = false;
   feed.add(cover);
-  for (const z of [-1, 1]) feed.add(mesh(new RoundedBoxGeometry(FEED.length, 0.15, 0.14, 2, 0.02), matte('#ffffff'), [-FEED.length / 2, 0, z * (FEED.width / 2 - 0.07)]));
-  feed.add(mesh(new RoundedBoxGeometry(0.14, 0.15, FEED.width, 2, 0.02), matte('#ffffff'), [-FEED.length + 0.07, 0, 0]));
-  const paste = matte('#7fd3e0', { roughness: 0.15 });
+  for (const z of [-1, 1]) feed.add(mesh(roundBox(FEED.length, 0.15, 0.14, 0.02), matte('#ffffff'), [-FEED.length / 2, 0, z * (FEED.width / 2 - 0.07)]));
+  feed.add(mesh(roundBox(0.14, 0.15, FEED.width, 0.02), matte('#ffffff'), [-FEED.length + 0.07, 0, 0]));
+  const paste = matte('#5fd6e6', { roughness: 0.12, glow: 0.2, rim: 0.5 });
   const pod = mesh(new THREE.CapsuleGeometry(0.17, FEED.width - 0.75, 8, 20), paste, [-FEED.pod / 2, 0.02, 0], [Math.PI / 2, 0, 0]);
   const spread = mesh(new THREE.BoxGeometry(1, 0.05, FEED.width - 0.3), paste, [0, 0, 0]);
   const wave = mesh(new THREE.CapsuleGeometry(0.1, FEED.width - 0.55, 8, 16), paste, [0, 0.02, 0], [Math.PI / 2, 0, 0]);
@@ -164,28 +156,41 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   for (const { id, y, h } of rows) {
     const info = LAYERS.find((layer) => layer.value === id)!;
     if (id === 'tela') {
-      section.add(mesh(new RoundedBoxGeometry(WIDE, h, 1.4, 3, 0.08), canvasMaterial, [0, y, 0]));
+      section.add(mesh(roundBox(WIDE, h, 1.5, 0.14, 6), canvasMaterial, [0, y, 0]));
       continue;
     }
-    const material = matte(info.colour, { roughness: 0.4, emissive: info.colour, emissiveIntensity: 0 });
-    section.add(mesh(new RoundedBoxGeometry(WIDE, h, 1.4, 3, 0.08), material, [0, y, 0]));
+    const material = matte(info.colour, { roughness: 0.36, rim: 0.45, glow: 0.1, emissive: info.colour, emissiveIntensity: 0 });
+    section.add(mesh(roundBox(WIDE, h + 0.1, 1.5, 0.24, 8), material, [0, y, 0]));
     // Gli occhi dei guardiani: chiusi finché non arriva la loro luce.
     const eyes = new THREE.Group();
     const lids = new THREE.Group();
-    eyes.position.set(0, y + 0.02, 0.72);
-    for (const x of [-0.32, 0.32]) {
-      eyes.add(mesh(new THREE.SphereGeometry(0.21, 20, 14), matte('#ffffff'), [x, 0, 0]), mesh(new THREE.SphereGeometry(0.11, 16, 12), matte('#1a0c22', { roughness: 0.2 }), [x, 0.03, 0.14]));
-      lids.add(mesh(new THREE.TorusGeometry(0.15, 0.028, 8, 20, Math.PI), matte('#1a0c22'), [x, 0.08, 0], [0, 0, Math.PI]));
+    eyes.position.set(0, y + 0.1, 0.7);
+    for (const x of [-0.3, 0.3]) {
+      const ball = mesh(new THREE.SphereGeometry(0.29, 32, 22), matte('#ffffff', { roughness: 0.25, rim: 0 }), [x, 0, 0]);
+      ball.scale.set(1, 1.08, 0.62);
+      const pupil = mesh(new THREE.SphereGeometry(0.155, 28, 18), matte('#1a0c22', { roughness: 0.12, rim: 0 }), [x - x * 0.18, 0.03, 0.115]);
+      pupil.scale.z = 0.55;
+      const glint = mesh(new THREE.SphereGeometry(0.05, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' }), [x - x * 0.18 - 0.055, 0.1, 0.195]);
+      glint.castShadow = false;
+      eyes.add(ball, pupil, glint);
+      const lash = mesh(new THREE.TorusGeometry(0.19, 0.032, 10, 24, Math.PI * 0.8), matte('#1a0c22', { rim: 0 }), [x, 0.06, 0.05], [0, 0, Math.PI * 1.1]);
+      lids.add(lash);
+    }
+    for (const x of [-0.78, 0.78]) {
+      const cheek = mesh(new THREE.SphereGeometry(0.13, 18, 12), matte(new THREE.Color(info.colour).lerp(new THREE.Color('#ffffff'), 0.35), { rim: 0 }), [x, y - 0.03, 0.72]);
+      cheek.scale.set(1.2, 0.7, 0.3);
+      cheek.castShadow = false;
+      section.add(cheek);
     }
     lids.position.copy(eyes.position);
     section.add(eyes, lids);
     guards.push({ id, material, eyes, lids });
   }
-  section.add(mesh(new RoundedBoxGeometry(WIDE, 0.22, 1.4, 3, 0.06), matte('#1f1629'), [0, 0.12, 0]));
+  section.add(mesh(roundBox(WIDE, 0.22, 1.4, 0.06), matte('#1f1629'), [0, 0.12, 0]));
   const DOTS = 26;
   const dyes = (['blu', 'verde', 'rosso'] as const).map((id, column) => {
     const colour = LAYERS.find((layer) => layer.value === id)!.dye!;
-    const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 16, 12), matte(colour, { roughness: 0.3 }), DOTS);
+    const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.14, 20, 14), matte(colour, { roughness: 0.18, rim: 0.5, glow: 0.2 }), DOTS);
     dots.frustumCulled = false;
     dots.castShadow = true;
     section.add(dots);
@@ -201,7 +206,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
     };
   });
   const setGuard = (guard: (typeof guards)[number], awake: number) => {
-    guard.material.emissiveIntensity = awake * 0.75;
+    guard.material.emissiveIntensity = awake * 0.55;
     guard.eyes.visible = awake > 0.05;
     guard.eyes.scale.y = Math.max(0.05, awake);
     guard.lids.visible = !guard.eyes.visible;
@@ -244,6 +249,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
 
   stage.onFrame((dt, time) => {
     const ease = 1 - Math.exp(-dt * 7);
+    if (camera.visible) instant.update(dt, time, effort);
 
     if (sandwich.visible) {
       shown.open += (state.open - shown.open) * ease;
@@ -326,7 +332,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   };
 
   // Passo 1: lo scatto.
-  const SLOT: Vec = [0, 0.52, 0.1];
+  const SLOT: Vec = [0, 0.5, 0.1];
   let shooting = false;
   const shoot = async () => {
     if (shooting) return;
@@ -339,16 +345,18 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
     card.visible = false;
     say('');
     sound.shutter();
-    void stage.tween(0.25, (k) => { redButton.position.z = 0.56 - Math.sin(k * Math.PI) * 0.08; });
-    bulb.emissiveIntensity = 3;
+    void stage.tween(0.25, (k) => { redButton.position.z = 0.72 - Math.sin(k * Math.PI) * 0.1; });
+    bulb.emissiveIntensity = 4;
+    instant.blink();
     // Un lampo morbido: niente sfarfallii.
     await stage.tween(0.5, (k) => { flash.style.opacity = String((1 - k) * (reducedMotion() ? 0.25 : 0.85)); });
-    bulb.emissiveIntensity = 0.15;
+    bulb.emissiveIntensity = 0.25;
     if (!here()) return;
     await stage.wait(0.3);
     card.visible = true;
     sound.motor(1.5);
-    await stage.tween(1.5, (k) => { if (here()) card.position.z = lerp(0.1, 2.5, k); }, (k) => k);
+    await stage.tween(1.5, (k) => { if (here()) card.position.z = lerp(0.1, 2.75, k); effort = Math.sin(k * Math.PI); }, (k) => k);
+    effort = 0;
     await stage.wait(0.5);
     if (!here()) return;
     const from = card.position.clone();
@@ -365,7 +373,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
     shooting = false;
     say('Eccola! Però è tutta grigia… Che cosa sta succedendo lì dentro?', 'wow');
     complete('scatta');
-    controls.button('Scatta di nuovo', () => { void stage.fly([4.4, 3.1, 8.6], [0, 1.25, 0.5], 0.8); void shoot(); }, 'light');
+    controls.button('Scatta di nuovo', () => { void stage.fly([4.3, 3, 9.6], [0, 1.7, 0.3], 0.8); void shoot(); }, 'light');
   };
   stage.onTap((event) => {
     if (step === 'scatta' && !shooting && stage.pick(event, [redButton]).length) void shoot();
@@ -454,7 +462,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
       switch (next) {
         case 'scatta':
           state.developed = 0;
-          void stage.fly([4.4, 3.1, 8.6], [0, 1.25, 0.5]);
+          void stage.fly([4.3, 3, 9.6], [0, 1.7, 0.3]);
           controls.button('Scatta!', () => void shoot());
           break;
         case 'strati':

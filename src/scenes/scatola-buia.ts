@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { SceneFactory } from '../lib/lesson';
-import { Stage, clamp01, matte, mesh } from '../lib/stage';
-import { createLighthouse } from '../lib/village';
+import { Stage, clamp01, matte, mesh, type Vec } from '../lib/stage';
+import { createIsland } from '../models/island';
+import { roundBox } from '../models/kit';
+import { createCloud, createLighthouse, createRock, createSea, createSky, createTrees } from '../models/village';
+import { glass, metal } from '../engine/materials';
 import { blurRadius, focusPower, landing } from '../physics/pinhole';
 
 /** Profondità della scatola e lato dello schermo in fondo. Il foro è nell'origine. */
@@ -22,20 +25,38 @@ const SOURCES = [
 
 const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
   const stage = new Stage(host, { aspect: 1.6, fov: 36, orbit: { yaw: 0.7, pitch: 0.35 } });
-  stage.scene.background = new THREE.Color('#a9def8');
-  stage.scene.add(new THREE.HemisphereLight('#ffffff', '#b9c9a0', 2.1));
-  stage.sun([-6, 9, -1], 2, 8);
-  stage.scene.add(mesh(new THREE.CylinderGeometry(9, 9, 0.3, 64), matte('#6fbf73'), [0, FLOOR - 0.15, -1]));
+  stage.atmosphere({
+    sky: { top: '#8fd3ff', middle: '#fff0d8', bottom: '#b9d98a', boxes: [{ from: [-0.8, 0.6, -0.2], size: 0.45, color: '#fff0d0', power: 3 }] },
+    ambient: 0.75,
+    key: { from: [-7, 10, -2], color: '#ffe6bd', power: 2.9, reach: 9, soft: 4 },
+    back: { from: [8, 4, 3], color: '#c4e4ff', power: 0.8 },
+  });
+  Object.assign(stage.look.grade, { contact: 0.4, contactStrength: 0.85, bloom: 0.45, threshold: 1.1, vignette: 0.12, blur: 0.8, focus: 15, focusRange: 16 });
+  const island = createIsland(8.6, { clear: (x, z) => Math.abs(x) < 1.7 && z > -8 && z < 3.6 });
+  island.position.set(0.6, FLOOR, -1);
+  const { sea, clock } = createSea('#2bb0c6', 170, 170);
+  sea.position.y = FLOOR - 1.45;
+  const trees = createTrees([[5.4, 0, -5, 1.5], [6.6, 0, -2.6, 1.7], [4.6, 0, -7.2, 1.2], [6.2, 0, 1.6, 1.4], [5.2, 0, 4, 1.2], [-3.4, 0, -8, 1.1], [2.6, 0, -8.8, 1.3], [-1.9, 0, -9, 1.2]]);
+  trees.position.y = FLOOR;
+  stage.scene.add(createSky('#48aef2', '#b4e2f8', '#ffeccb', [0.9, 0.25, 0.2]), sea, island, trees);
+  for (const [x, y, z, size, seed] of [[30, 9, -14, 2.6, 0], [34, 13, 10, 3, 1], [6, 11, -42, 3, 2], [-16, 14, -38, 2.4, 3], [22, 8, 26, 2.2, 4]] as const) {
+    const cloud = createCloud(seed);
+    cloud.position.set(x, y, z);
+    cloud.rotation.y = -Math.PI / 2 * (x > 20 ? 1 : 0);
+    cloud.scale.setScalar(size);
+    stage.scene.add(cloud);
+  }
 
   const lighthouse = createLighthouse();
-  lighthouse.position.y = -1.1;
-  const rock = mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.18, 9), matte('#a99a8c', { flatShading: true }), [0, FLOOR + 0.08, 0]);
+  lighthouse.position.y = -1.06;
+  const rock = createRock(0.95, 0.24, 4);
+  rock.position.y = FLOOR - 0.03;
   const subject = new THREE.Group();
   subject.add(lighthouse, rock);
   stage.scene.add(subject);
 
   // L'immagine è vera: una telecamera nel foro guarda il faro.
-  const eye = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan(HALF / BOX)), 1, 0.05, 60);
+  const eye = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan(HALF / BOX)), 1, 0.05, 200);
   const view = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, samples: 4 });
   const uniforms = { image: { value: view.texture }, blur: { value: 0 }, gain: { value: 1 } };
   const blurShader = `uniform sampler2D image; uniform float blur; uniform float gain;
@@ -73,34 +94,48 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
     depthTest: false,
   }));
 
-  // La scatola da scarpe, senza la parete verso di noi.
-  const cardboard = matte('#c99561', { side: THREE.DoubleSide });
-  const dark = matte('#3b2745', { side: THREE.DoubleSide });
-  const wall = 0.06;
+  // La scatola di cartone, senza la parete verso di noi.
+  const cardboard = matte('#d9a066', { roughness: 0.95, grain: 0.3, grainScale: [2, 26, 26], rim: 0.12, side: THREE.DoubleSide });
+  const edge = matte('#c98f54', { roughness: 1, grain: 0.7, grainScale: [30, 30, 30], rim: 0.1 });
+  const dark = matte('#3b2745', { side: THREE.DoubleSide, rim: 0.05 });
+  const tape = matte('#f6e3b8', { roughness: 0.35, transparent: true, opacity: 0.86 });
+  const wall = 0.07;
   const box = new THREE.Group();
-  const panel = (w: number, h: number, d: number, position: [number, number, number], material: THREE.Material = cardboard) => box.add(mesh(new THREE.BoxGeometry(w, h, d), material, position));
-  panel(SCREEN + wall * 2, wall, BOX, [0, HALF + wall / 2, BOX / 2]);
-  panel(SCREEN + wall * 2, wall, BOX, [0, -HALF - wall / 2, BOX / 2]);
-  panel(wall, SCREEN, BOX, [HALF + wall / 2, 0, BOX / 2], dark);
+  const panel = (w: number, h: number, d: number, position: Vec, material: THREE.Material = cardboard, rotation?: Vec) => box.add(mesh(roundBox(w, h, d, 0.022, 2), material, position, rotation));
+  panel(SCREEN + wall * 2, wall, BOX + 0.04, [0, HALF + wall / 2, BOX / 2]);
+  panel(SCREEN + wall * 2, wall, BOX + 0.04, [0, -HALF - wall / 2, BOX / 2]);
+  panel(wall, SCREEN, BOX, [HALF + wall / 2, 0, BOX / 2]);
+  panel(0.02, SCREEN - 0.02, BOX - 0.02, [HALF - 0.005, 0, BOX / 2], dark);
+  // Il bordo tagliato mostra le ondine del cartone.
+  for (const y of [HALF + wall / 2, -HALF - wall / 2]) panel(0.02, wall * 0.7, BOX, [-HALF - wall - 0.004, y, BOX / 2], edge);
+  // Alette aperte e nastro adesivo.
+  panel(0.66, 0.05, BOX * 0.96, [HALF + 0.3, HALF + 0.22, BOX / 2], cardboard, [0, 0, 0.7]);
+  panel(SCREEN * 0.94, 0.05, 0.6, [0, HALF + 0.22, BOX + 0.24], cardboard, [-0.75, 0, 0]);
+  panel(0.3, 0.012, BOX + 0.07, [-0.1, HALF + wall + 0.004, BOX / 2], tape);
+  panel(0.3, 0.5, 0.012, [-0.1, HALF - 0.17, -0.012], tape);
   const front = new THREE.Shape();
   front.moveTo(-HALF - wall, -HALF - wall);
   front.lineTo(HALF + wall, -HALF - wall);
   front.lineTo(HALF + wall, HALF + wall);
   front.lineTo(-HALF - wall, HALF + wall);
   front.holes.push(new THREE.Path().absarc(0, 0, 0.42, 0, Math.PI * 2));
-  box.add(mesh(new THREE.ShapeGeometry(front, 32), cardboard));
-  for (const [x, y, w, h] of [[0, HALF + 0.03, SCREEN + 0.2, 0.09], [0, -HALF - 0.03, SCREEN + 0.2, 0.09], [HALF + 0.03, 0, 0.09, SCREEN], [-HALF - 0.03, 0, 0.09, SCREEN]] as const) {
-    panel(w, h, 0.09, [x, y, BOX]);
+  box.add(mesh(new THREE.ExtrudeGeometry(front, { depth: 0.05, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 40 }), cardboard, [0, 0, 0.012]));
+  for (const [x, y, w, h] of [[0, HALF + 0.03, SCREEN + 0.24, 0.13], [0, -HALF - 0.03, SCREEN + 0.24, 0.13], [HALF + 0.03, 0, 0.13, SCREEN], [-HALF - 0.03, 0, 0.13, SCREEN]] as const) {
+    panel(w, h, 0.13, [x, y, BOX]);
   }
-  for (const z of [0.25, BOX - 0.25]) panel(SCREEN * 0.8, 0.14, 0.2, [0, -HALF - 0.13, z], matte('#8a5a35'));
+  // Due libri fanno da piedistallo.
+  for (const [i, colour] of ['#e8604c', '#3f8ee0'].entries()) panel(SCREEN * 0.86, 0.085, 1.5, [0.05 * i, -HALF - wall - 0.045 - i * 0.087, BOX / 2 + 0.1 * i], matte(colour, { roughness: 0.6 }), [0, 0.12 * i - 0.05, 0]);
   stage.scene.add(box);
 
-  // Il diaframma di alluminio con il foro, ricostruito quando il foro cambia.
-  const foil = new THREE.MeshStandardMaterial({ color: '#dfe5ee', roughness: 0.35, metalness: 0.4, side: THREE.DoubleSide });
-  const plate = mesh(new THREE.RingGeometry(HOLE.start, 0.48, 48), foil, [0, 0, -0.012]);
+  // Il dischetto di alluminio con il foro, ricostruito quando il foro cambia.
+  const foil = metal('#eef2f8', 0.32);
+  foil.side = THREE.DoubleSide;
+  const plate = mesh(new THREE.RingGeometry(HOLE.start, 0.5, 64), foil, [0, 0, -0.02]);
   stage.scene.add(plate);
-  const lens = mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshPhysicalMaterial({ color: '#d6f1ff', roughness: 0.02, transmission: 0.0, transparent: true, opacity: 0.55, clearcoat: 1 }), [0, 0, 0]);
-  lens.castShadow = false;
+  const lens = new THREE.Group();
+  const lensGlass = mesh(new THREE.SphereGeometry(1, 40, 28), glass('#a9e2ff', 0.5));
+  lensGlass.castShadow = false;
+  lens.add(lensGlass, mesh(new THREE.TorusGeometry(1.03, 0.13, 16, 48), metal('#ffcf5a', 0.25)));
   stage.scene.add(lens);
 
   // I raggi: per ogni punto un ventaglio che attraversa il foro, più quelli che sbattono sul cartone.
@@ -108,7 +143,7 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
   const rays = new THREE.Group();
   const cylinder = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
   const segment = (color: string, opacity: number) => {
-    const ray = new THREE.Mesh(cylinder, new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity }));
+    const ray = new THREE.Mesh(cylinder, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(opacity < 1 ? 1 : 2.4), transparent: opacity < 1, opacity }));
     rays.add(ray);
     return ray;
   };
@@ -122,7 +157,7 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
     fan: FAN.map(() => [segment(source.color, 1), segment(source.color, 1)] as const),
     blocked: [0.55, -0.55, 0.85, -0.85].map(() => segment(source.color, 0.3)),
   }));
-  const photons = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }), SOURCES.length * 4);
+  const photons = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.7, 1.9) }), SOURCES.length * 4);
   rays.add(photons);
   stage.scene.add(rays);
 
@@ -183,6 +218,7 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
 
   let drawnHole = 0;
   stage.onFrame((dt, time) => {
+    clock.value = time;
     const ease = 1 - Math.exp(-dt * 10);
     shown.hole += (state.hole - shown.hole) * ease;
     shown.distance += (state.distance - shown.distance) * ease;
@@ -193,10 +229,10 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
     if (Math.abs(drawnHole - shown.hole) > 0.0005) {
       drawnHole = shown.hole;
       plate.geometry.dispose();
-      plate.geometry = new THREE.RingGeometry(drawnHole, 0.48, 48);
+      plate.geometry = new THREE.RingGeometry(drawnHole, 0.5, 64);
     }
     lens.visible = shown.lens > 0.01;
-    lens.scale.set(0.31, 0.31, 0.09).multiplyScalar(Math.max(0.001, shown.lens));
+    lens.scale.set(0.31, 0.31, 0.12).multiplyScalar(Math.max(0.001, shown.lens));
     lens.position.x = (1 - shown.lens) * -1.2;
 
     const optics = { hole: shown.hole, distance: shown.distance, box: BOX, power: power() };
@@ -215,7 +251,7 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
     renderer.render(stage.scene, eye);
     renderer.setRenderTarget(null);
     hidden.forEach((object, i) => { object.visible = were[i]!; });
-    renderer.render(stage.scene, stage.camera);
+    stage.look.render(stage.scene, stage.camera);
 
     const area = host.getBoundingClientRect();
     const frame = insetElement.getBoundingClientRect();
@@ -270,8 +306,8 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
 
       switch (next) {
         case 'raggi':
-          void stage.fly([-9.2, 2.6, -2.4], [0, -0.05, -1.35]);
-          say('Ciao, sono Lumi, un raggio di luce! Vieni con me dentro la scatola?');
+          void stage.fly([-9.4, 2.9, -2.3], [0, 0.25, -1.35]);
+          say('Ciao, sono Fotino, un raggio di luce! Vieni con me dentro la scatola?');
           controls.button('Accendi i raggi', () => {
             state.raysOn = true;
             shown.rays = 0;
@@ -280,7 +316,7 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
           });
           break;
         case 'capovolta': {
-          void stage.fly([-5.6, 2.1, 6.6], [0.5, -0.45, 0.5]);
+          void stage.fly([-5.9, 2.4, 6.9], [0.35, 0.1, 0.3]);
           const answer = controls.choice({
             label: 'Il tetto rosso del faro finisce…',
             options: [{ value: 'alto', label: 'in alto' }, { value: 'basso', label: 'in basso' }],
@@ -299,12 +335,12 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
         }
         case 'foro':
           state.hole = 0.2;
-          void stage.fly([-10.8, 1.9, -0.2], [0, -0.65, -0.95]);
+          void stage.fly([-10.9, 2.5, -0.2], [0, -0.12, -0.95]);
           holeSlider();
           break;
         case 'distanza':
           state.distance = DISTANCE.far;
-          void stage.fly([-13.6, 2.9, -1.2], [0, -0.9, -1.9]);
+          void stage.fly([-13.6, 3.4, -1.2], [0, -0.35, -1.9]);
           controls.slider({
             label: 'Distanza del faro', min: DISTANCE.near, max: DISTANCE.far, value: state.distance, ends: ['vicino', 'lontano'],
             onInput(value) {
@@ -316,7 +352,7 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
           break;
         case 'lente':
           state.hole = HOLE.large;
-          void stage.fly([-10.8, 1.9, -0.2], [0, -0.65, -0.95]);
+          void stage.fly([-10.9, 2.5, -0.2], [0, -0.12, -0.95]);
           say('Il foro è enorme e l’immagine è tutta sfocata. Serve un aiuto!', 'wow');
           lensControls();
           break;

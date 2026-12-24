@@ -39,8 +39,21 @@ const halton = (index: number, base: number) => {
   return result;
 };
 
-export function takePhoto(renderer: THREE.WebGLRenderer, shot: Shot): string {
-  const { scene, camera, crop = 1, width = 720, height = 540, samples = 64 } = shot;
+/** Quanti istanti servono: pochi se è tutto fermo e nitido, tanti se c'è mosso o sfocato da rendere liscio. */
+export function samplesFor(shutterSeconds: number, apertureRadius: number, slow = false) {
+  const moving = Math.min(1, shutterSeconds * 15);
+  const blurry = Math.min(1, apertureRadius / 0.08);
+  const samples = 16 + Math.round(6 * Math.max(moving, blurry)) * 8;
+  return slow ? samples / 2 : samples;
+}
+
+/** Istanti per fotogramma: la foto si espone a rate, così la pagina non si blocca mai. */
+const BATCH = 8;
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+export async function takePhoto(renderer: THREE.WebGLRenderer, shot: Shot): Promise<string> {
+  const { scene, camera, crop = 1, width = 720, height = 540 } = shot;
+  const samples = shot.samples ?? samplesFor(shot.shutterSeconds, shot.apertureRadius);
   const half = { type: THREE.HalfFloatType, depthBuffer: true };
   const sample = new THREE.WebGLRenderTarget(width, height, half);
   const sum = new THREE.WebGLRenderTarget(width, height, { ...half, depthBuffer: false });
@@ -86,18 +99,24 @@ export function takePhoto(renderer: THREE.WebGLRenderer, shot: Shot): string {
   const { near, far } = camera;
   const top = crop * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const right = top * (width / height);
+  const pose = camera.matrixWorld.clone();
   const side = new THREE.Vector3();
   const up = new THREE.Vector3();
-  camera.matrixWorld.extractBasis(side, up, new THREE.Vector3());
+  pose.extractBasis(side, up, new THREE.Vector3());
 
   const previousTarget = renderer.getRenderTarget();
   const previousAutoClear = renderer.autoClear;
-  renderer.autoClear = true;
+  const restore = () => { renderer.setRenderTarget(previousTarget); renderer.autoClear = previousAutoClear; };
   renderer.setRenderTarget(sum);
   renderer.setClearColor(0x000000, 1);
   renderer.clear();
+  // Le ombre si disegnano una volta sola: in una frazione di secondo non cambiano.
+  const previousShadows = renderer.shadowMap.autoUpdate;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   for (let i = 0; i < samples; i++) {
+    if (i && i % BATCH === 0) { restore(); await nextFrame(); }
     shot.pose(shot.time + shot.shutterSeconds * ((i + 0.5) / samples));
     // Punti sparsi sulla lente (spirale di Vogel), mescolati rispetto al tempo.
     const k = (i * 17) % samples;
@@ -106,25 +125,25 @@ export function takePhoto(renderer: THREE.WebGLRenderer, shot: Shot): string {
     const dy = Math.sin(k * GOLDEN) * radius;
     const shiftX = (dx * near) / shot.focusDistance + ((halton(i + 1, 2) - 0.5) * 2 * right) / width;
     const shiftY = (dy * near) / shot.focusDistance + ((halton(i + 1, 3) - 0.5) * 2 * top) / height;
-    camera.matrixWorld.decompose(eye.position, eye.quaternion, eye.scale);
+    pose.decompose(eye.position, eye.quaternion, eye.scale);
     eye.position.addScaledVector(side, dx).addScaledVector(up, dy);
     eye.updateMatrixWorld();
     eye.projectionMatrix.makePerspective(-right - shiftX, right - shiftX, top - shiftY, -top - shiftY, near, far);
     eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    renderer.autoClear = true;
     renderer.setRenderTarget(sample);
     renderer.render(scene, eye);
-    renderer.setRenderTarget(sum);
     renderer.autoClear = false;
+    renderer.setRenderTarget(sum);
     add.render(renderer);
-    renderer.autoClear = true;
   }
+  renderer.shadowMap.autoUpdate = previousShadows;
 
   renderer.setRenderTarget(developed);
   develop.render(renderer);
   const url = readTarget(renderer, developed);
 
-  renderer.setRenderTarget(previousTarget);
-  renderer.autoClear = previousAutoClear;
+  restore();
   for (const target of [sample, sum, developed]) target.dispose();
   for (const quad of [add, develop]) { (quad.material as THREE.Material).dispose(); quad.dispose(); }
   return url;

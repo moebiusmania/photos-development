@@ -1,6 +1,6 @@
 ---
 import FilmNav from '../components/FilmNav.astro';
-import Lumi from '../components/Lumi.astro';
+import Fotino from '../components/Fotino.astro';
 import { lessonNumber, type LessonSlug } from '../data/lessons';
 import { QUIZ } from '../data/quiz';
 import Base from '../layouts/Base.astro';
@@ -18,7 +18,7 @@ const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string
   <FilmNav current="album" />
   <main id="contenuto" data-pass={PASS}>
     <section class="album" aria-labelledby="album">
-      <h1 id="album">Il tuo album</h1>
+      <h1 class="sticker" id="album">Il tuo album</h1>
       <ul class="snaps">
         {photos.map(({ kind, lesson, step, title, empty }) => (
           <li class="snap" data-photo={kind}>
@@ -39,8 +39,9 @@ const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string
 
     <section class="quiz" aria-labelledby="quiz">
       <div class="quiz-head">
-        <h2 id="quiz">Il quiz di Lumi</h2>
+        <h2 class="sticker" id="quiz">Il quiz di Fotino</h2>
         <p>{QUIZ.length} domande. Con {PASS} risposte giuste il diploma è tuo.</p>
+        <Fotino pose="ciao" width={300} />
       </div>
       <form class="quiz-card" data-quiz>
         <fieldset data-question>
@@ -57,7 +58,7 @@ const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string
     </section>
 
     <section class="diploma-area" aria-labelledby="diploma">
-      <h2 id="diploma">Il diploma</h2>
+      <h2 class="sticker" id="diploma">Il diploma</h2>
       <p class="locked" data-locked>È ancora in camera oscura. Rispondi bene ad almeno {PASS} domande del quiz e lo vedrai apparire.</p>
       <div class="unlocked" data-unlocked hidden>
         <div class="diploma-tools">
@@ -76,7 +77,7 @@ const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string
             </div>
             <div class="diploma-side">
               <img data-diploma-photo alt="" hidden />
-              <Lumi />
+              <Fotino pose="evviva" width={200} />
             </div>
           </div>
         </article>
@@ -187,7 +188,7 @@ const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string
     count.textContent = '';
     next.textContent = 'Rifai il quiz';
     const comment = document.createElement('p');
-    comment.textContent = passed ? 'Sei ufficialmente un Acchiappaluce! Il diploma ti aspetta qui sotto.' : `Te ne servono ${pass}. Ripassa le lezioni e riprova: Lumi fa il tifo per te.`;
+    comment.textContent = passed ? 'Sei ufficialmente un Acchiappaluce! Il diploma ti aspetta qui sotto.' : `Te ne servono ${pass}. Ripassa le lezioni e riprova: Fotino fa il tifo per te.`;
     answers.replaceChildren(comment);
     if (passed) {
       const link = document.createElement('a');
@@ -225,28 +226,32 @@ const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string
 
 <style>
   section { padding: clamp(2rem, 5vw, 4.5rem) var(--gutter); }
-  h1, h2 { font-size: clamp(2rem, 4.6vw, 3.8rem); }
+  h1, h2 { font-size: clamp(2.6rem, 6.4vw, 5.6rem); }
 
   .album { background: var(--emulsion); }
   .snaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: clamp(1.5rem, 3vw, 3rem); margin-top: 2rem; max-width: 76rem; }
   .snaps li:nth-child(odd) { rotate: -1.6deg; }
   .snaps li:nth-child(even) { rotate: 1.2deg; }
-  .window { position: relative; aspect-ratio: 1; background: #57616b; }
+  .window { position: relative; aspect-ratio: 1; background: linear-gradient(160deg, #8d829a, #5c5069); }
   .window img { width: 100%; height: 100%; }
   .empty { position: absolute; inset: 0; display: grid; place-content: center; padding: 1.5rem; color: #fff; text-align: center; text-wrap: balance; }
   figcaption { display: grid; gap: 0.15rem; }
 
   .quiz { background: var(--yellow); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2rem clamp(2rem, 5vw, 5rem); align-items: start; }
+  .quiz-head :global(.fotino) { width: clamp(9rem, 19vw, 17rem); height: auto; margin: 1.5rem 1rem 0 auto; }
   .quiz-head p { margin-top: 0.75rem; font-size: 1.2rem; max-width: 22rem; }
-  .quiz-card { --tint: var(--ink); --on-tint: #fff; background: #fff; padding: clamp(1.25rem, 3vw, 2.25rem); display: grid; gap: 1.1rem; min-height: 25rem; align-content: start; }
+  .quiz-card { --tint: var(--ink); --on-tint: #fff; position: relative; background: #fff; border-radius: 2.2rem; padding: clamp(1.4rem, 3vw, 2.5rem); display: grid; gap: 1.1rem; min-height: 25rem; align-content: start; }
+  /* La domanda la fa Fotino: la scheda è il suo fumetto. */
+  .quiz-card::before { content: ''; position: absolute; left: -1.9rem; top: 60%; width: 2.2rem; height: 3.1rem; background: #fff; clip-path: path('M35 0 C31 22 18 35 0 40 C16 44 28 45 35 49 Z'); }
   legend { font-weight: 750; font-size: clamp(1.25rem, 2vw, 1.55rem); line-height: 1.3; margin-bottom: 1.1rem; }
   legend:focus { outline: none; box-shadow: none; }
   .answers { display: grid; gap: 0.6rem; justify-items: start; }
-  .answers :global(.answer) { width: 100%; text-align: left; padding: 0.75rem 1.1rem; border: 2.5px solid var(--ink); border-radius: 0.6rem; background: #fff; line-height: 1.35; }
-  .answers :global(.answer:hover:enabled) { background: var(--emulsion); }
+  .answers :global(.answer) { width: 100%; text-align: left; padding: 0.75rem 1.1rem; border: 0; border-radius: 1.2rem; background: var(--emulsion); box-shadow: 0 4px 0 #a996cc; line-height: 1.35; transition: transform 90ms, box-shadow 90ms; }
+  .answers :global(.answer:hover:enabled) { background: #e6def7; }
+  .answers :global(.answer:active:enabled) { transform: translateY(3px); box-shadow: 0 1px 0 #a996cc; }
   .answers :global(.answer:disabled) { cursor: default; color: var(--ink); }
-  .answers :global(.answer.is-right) { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 700; }
-  .answers :global(.answer.is-wrong) { border-style: dashed; text-decoration: line-through; }
+  .answers :global(.answer.is-right) { background: var(--ok); box-shadow: 0 4px 0 #0c4a2d; color: #fff; font-weight: 700; }
+  .answers :global(.answer.is-wrong) { background: #fff; box-shadow: inset 0 0 0 2.5px #a996cc; text-decoration: line-through; }
   .explanation { min-height: 3.2em; }
   .quiz-moves { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.4rem; }
 
@@ -254,7 +259,7 @@ const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string
   .locked { margin-top: 1rem; font-size: 1.2rem; max-width: 36rem; }
   .diploma-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-block: 1.5rem 2rem; }
   .diploma-tools label { font-weight: 750; }
-  .diploma-tools input { min-height: 3rem; width: min(20rem, 100%); padding: 0.4rem 1rem; border: 2.5px solid var(--ink); border-radius: 0.6rem; background: #fff; }
+  .diploma-tools input { min-height: 3rem; width: min(20rem, 100%); padding: 0.4rem 1rem; border: 2.5px solid var(--ink); border-radius: 1.2rem; background: #fff; }
   .diploma { --behind: var(--sky); max-width: 62rem; padding: 1.4rem 1.2rem; }
   .diploma-paper { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: clamp(1.25rem, 3vw, 2.5rem); align-items: center; background: #fffefb; padding: clamp(1.25rem, 3.5vw, 3rem); }
   .diploma-text { display: grid; gap: 0.6rem; }
@@ -263,14 +268,18 @@ const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string
   .diploma-date { display: grid; margin-top: 0.6rem; color: var(--ink-soft); }
   .diploma-side { position: relative; display: grid; place-items: center; }
   .diploma-side img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 0.7rem solid #fff; border-bottom-width: 2.4rem; box-shadow: 0 4px 16px rgb(43 18 56 / 0.35); rotate: 2.5deg; }
-  .diploma-side :global(.lumi) { width: 8.5rem; }
-  .diploma-side img:not([hidden]) + :global(.lumi) { position: absolute; right: -0.8rem; bottom: -0.8rem; width: 6rem; }
+  .diploma-side :global(.fotino) { width: 10rem; height: auto; }
+  .diploma-side img:not([hidden]) + :global(.fotino) { position: absolute; right: -1rem; bottom: -1.2rem; width: 7rem; }
 
   .restart { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; padding-block: 2rem 3rem; }
   .restart p { max-width: 34rem; }
 
   @media (max-width: 52rem) {
     .quiz, .diploma-paper { grid-template-columns: minmax(0, 1fr); }
+    .quiz-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+    .quiz-head h2 { grid-column: 1 / -1; }
+    .quiz-head :global(.fotino) { width: 7.5rem; margin: 0 1rem -1.5rem 0; }
+    .quiz-card::before { left: auto; right: 5rem; top: -1.7rem; width: 2.8rem; height: 2rem; clip-path: path('M0 32 C10 26 26 14 38 0 C34 14 36 24 45 32 Z'); }
     .diploma-side { max-width: 16rem; }
   }
 

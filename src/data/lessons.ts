@@ -235,7 +235,7 @@ export const LESSONS: Lesson[] = [
         id: 'esposimetro',
         title: 'La bilancia della luce',
         text: [
-          'Finora alla quantità di luce ha pensato Lumi. Adesso tocca a te: se è troppa la foto viene bianca, se è poca viene nera.',
+          'Finora alla quantità di luce ha pensato Fotino. Adesso tocca a te: se è troppa la foto viene bianca, se è poca viene nera.',
           'L’<strong>esposimetro</strong> ti aiuta. Se togli luce con un comando, ridalla con un altro. Puoi anche cambiare pellicola: quella da 1600 è sensibilissima, ma ha i granelli grossi.',
         ],
         task: 'Scatta con l’ago dell’esposimetro al centro.',
