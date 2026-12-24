@@ -1,0 +1,98 @@
+---
+/** I disegni dei fotogrammi, uno per lezione (90 × 60). */
+import type { LessonSlug } from '../data/lessons';
+interface Props { name: LessonSlug | 'album' }
+const { name } = Astro.props;
+---
+<svg viewBox="0 0 90 60" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid slice">
+  {name === 'scatola-buia' && (
+    <>
+      <path fill="#8fd6ff" d="M0 0h90v60H0z" />
+      <path fill="#4fa35a" d="M0 48h90v12H0z" />
+      <path fill="#fff" d="m9 50 3-29h8l3 29z" />
+      <path fill="#e2392d" d="M10.9 32h10.200l.8 8H10.100zM16 9l7 9H9z" />
+      <path fill="#ffd84a" d="M12 18h8v4h-8z" />
+      <path fill="#b9824a" d="M46 18h36v32H46z" />
+      <path fill="#2b1238" d="M50 22h28v24H50z" />
+      <path stroke="#ffd84a" stroke-width="1.6" d="m16 10 62 33M16 49l62-26" />
+      <path fill="#fff" d="m74.5 24 .8 12h2.600l.8-12z" />
+      <path fill="#e2392d" d="m76.6 43-3.6-6h7z" />
+    </>
+  )}
+  {name === 'dentro-la-macchina' && (
+    <>
+      <path fill="#ffb3a1" d="M0 0h90v60H0z" />
+      <path fill="#d5dbe6" d="M12 16h20l4-7h18l4 7h20v10H12z" />
+      <path fill="#2b1238" d="M12 24h66v26H12z" />
+      <circle cx="45" cy="35" r="17" fill="#d5dbe6" />
+      <circle cx="45" cy="35" r="13.5" fill="#3a2150" />
+      <circle cx="45" cy="35" r="8.5" fill="#3f8ee0" />
+      <circle cx="41.5" cy="31.5" r="2.6" fill="#fff" />
+      <circle cx="20" cy="13.5" r="3.5" fill="#e2392d" />
+      <path fill="#ffd84a" d="M66 29h8v5h-8z" />
+    </>
+  )}
+  {name === 'fermare-il-tempo' && (
+    <>
+      <path fill="#a7e3d4" d="M0 0h90v60H0z" />
+      <path fill="#f08c5a" d="M0 40h22V26l8-7 8 7v14h12V30h18v10h22v20H0z" />
+      <path stroke="#fff" stroke-width="3" d="M48 27v33" />
+      <g transform="translate(48 26)">
+        <path fill="#e2392d" d="M0 0c-2-9 3-17 12-17 1 9-4 15-12 17z" />
+        <path fill="#ffd84a" d="M0 0c9-2 17 3 17 12C8 13 2 8 0 0z" />
+        <path fill="#3f8ee0" d="M0 0c2 9-3 17-12 17C-13 8-8 2 0 0z" />
+        <path fill="#fff" d="M0 0c-9 2-17-3-17-12C-8-13-2-8 0 0z" />
+        <circle r="2.6" fill="#2b1238" />
+      </g>
+    </>
+  )}
+  {name === 'cristalli-d-argento' && (
+    <>
+      <path fill="#d9cff0" d="M0 0h90v60H0z" />
+      <g fill="#fff8df" stroke="#a893cc" stroke-width="1.2">
+        <path d="m10 6 7 4v8l-7 4-7-4v-8zM74 8l7 4v8l-7 4-7-4v-8zM12 36l7 4v8l-7 4-7-4v-8zM80 38l7 4v8l-7 4-7-4v-8z" />
+      </g>
+      <g fill="#2b1238">
+        <path d="m34 10 7 4v8l-7 4-7-4v-8zM56 10l7 4v8l-7 4-7-4v-8zM45 24l7 4v8l-7 4-7-4v-8zM28 24l6 4v8l-6 3-6-3v-8zM62 24l6 4v8l-6 3-6-3v-8zM45 42l6 4v6l-6 5-6-5v-6zM35.5 38l5 3v7l-5 1-5-5v-4zM54.5 38l5 3v3l-5 5-5-1v-7z" />
+      </g>
+      <circle cx="74" cy="16" r="1.8" fill="#f0a400" />
+    </>
+  )}
+  {name === 'stanza-rossa' && (
+    <>
+      <path fill="#a5101c" d="M0 0h90v60H0z" />
+      <path fill="#ff5a4a" d="m22 14 46 0 22 34H0z" opacity=".45" />
+      <path fill="#2b1238" d="M41 0h8v7h-8z" />
+      <path fill="#ffb0a0" d="M36 7h18l3 7H33z" />
+      <path fill="#2b1238" d="m12 34h66l8 20H4z" />
+      <path fill="#ffd0c4" d="m17 38h56l5 12H12z" />
+      <path fill="#fff" d="m30 36 27-3 5 13-30 3z" />
+      <path fill="#5b1420" d="m34 38.3 20-2.2 3 8-21.5 2.300z" />
+      <circle cx="49" cy="40" r="2.4" fill="#fff" />
+    </>
+  )}
+  {name === 'foto-istantanea' && (
+    <>
+      <path fill="#ffd84a" d="M0 0h90v60H0z" />
+      <path fill="#fff" d="M22 8h46c4 0 7 3 7 7v23H15V15c0-4 3-7 7-7z" />
+      <path fill="#2b1238" d="M15 32h60v6H15z" />
+      <circle cx="45" cy="20" r="9.5" fill="#2b1238" />
+      <circle cx="45" cy="20" r="5" fill="#3f8ee0" />
+      <circle cx="24" cy="25" r="3" fill="#e2392d" />
+      <path fill="#2b1238" d="M59 13h9v6h-9z" />
+      <path fill="#fff" d="M28 36h34v24H28z" />
+      <path fill="#62bdf3" d="M31 39h28v21H31z" />
+      <path fill="#4fa35a" d="m31 60 10-12 8 7 4-4 6 7v2z" />
+    </>
+  )}
+  {name === 'album' && (
+    <>
+      <path fill="#62bdf3" d="M0 0h90v60H0z" />
+      <path fill="#fff" d="M20 9h50v36H20z" />
+      <path stroke="#2b1238" stroke-width="2.4" d="M29 19h32M29 26h22" />
+      <path fill="#e2392d" d="m56 38-5 17 8-5 8 5-4-17z" />
+      <circle cx="59" cy="35" r="9" fill="#ffc70f" stroke="#2b1238" stroke-width="2" />
+      <path fill="none" stroke="#2b1238" stroke-width="2.4" d="m55 35 3 3 5-6" />
+    </>
+  )}
+</svg>

@@ -1,0 +1,26 @@
+<button class="sound" type="button" aria-pressed="true" data-sound>
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <path fill="currentColor" d="M3 9v6h4l5 5V4L7 9z"></path>
+    <path class="waves" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M15.5 8.500a5 5 0 0 1 0 7M18.3 5.700a9 9 0 0 1 0 12.6"></path>
+    <path class="cross" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="m16 9.5 5 5m0-5-5 5"></path>
+  </svg>
+  <span class="visually-hidden">Suoni</span>
+</button>
+
+<style>
+  .sound { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.14); color: #fff; }
+  .sound:hover { background: rgb(255 255 255 / 0.26); }
+  .sound[aria-pressed='true'] .cross, .sound[aria-pressed='false'] .waves { display: none; }
+</style>
+
+<script>
+  import { isMuted, setMuted, sound } from '../lib/audio';
+  const button = document.querySelector<HTMLButtonElement>('[data-sound]');
+  const sync = () => button?.setAttribute('aria-pressed', String(!isMuted()));
+  button?.addEventListener('click', () => {
+    setMuted(!isMuted());
+    sync();
+    sound.pop();
+  });
+  sync();
+</script>

@@ -1,0 +1,176 @@
+---
+import { LESSONS, lessonNumber, type Lesson } from '../../data/lessons';
+import FilmNav from '../../components/FilmNav.astro';
+import Lumi from '../../components/Lumi.astro';
+import Base from '../../layouts/Base.astro';
+import { url } from '../../lib/url';
+
+export function getStaticPaths() {
+  return LESSONS.map((lesson, index) => ({
+    params: { slug: lesson.slug },
+    props: { lesson, following: LESSONS[index + 1] ?? null },
+  }));
+}
+
+interface Props { lesson: Lesson; following: Lesson | null }
+const { lesson, following } = Astro.props;
+const number = lessonNumber(lesson.slug);
+---
+<Base title={`${lesson.title} | Acchiappaluce`} description={`Lezione ${number}: ${lesson.question}`}>
+  <FilmNav current={lesson.slug} />
+  <main id="contenuto" data-chapter={lesson.chapter}>
+    <article class="lesson" data-lesson={lesson.slug}>
+      <div class="bench on-dark">
+        <div class="stage" data-stage>
+          <p class="loading">Preparo la scena…</p>
+          <p class="broken">Qui dovrebbe esserci una scena in 3D, ma questo browser non riesce a mostrarla. Prova ad aggiornarlo o a usare un altro dispositivo. Le spiegazioni puoi leggerle lo stesso.</p>
+          <div class="bubble" data-bubble aria-live="polite" hidden>
+            <Lumi />
+            <p data-bubble-text></p>
+          </div>
+        </div>
+        <div class="controls" data-controls></div>
+      </div>
+
+      <div class="panel">
+        <header>
+          <p class="question">Lezione {number}. {lesson.question}</p>
+          <h1>{lesson.title}</h1>
+        </header>
+
+        <ol class="dots" aria-label="Passi della lezione">
+          {lesson.steps.map((step, index) => (
+            <li><button type="button" data-goto={index} title={step.title}><span class="visually-hidden">Passo </span>{index + 1}</button></li>
+          ))}
+        </ol>
+
+        <div class="steps">
+          {lesson.steps.map((step) => (
+            <section data-step={step.id}>
+              <h2 tabindex="-1">{step.title}</h2>
+              {step.text.map((text) => <p set:html={text} />)}
+              <div class="task">
+                <p class="task-state" data-task-state>Tocca a te</p>
+                <p>{step.task}</p>
+              </div>
+            </section>
+          ))}
+        </div>
+
+        <div class="moves">
+          <button class="btn btn--quiet" type="button" data-previous>Indietro</button>
+          <button class="btn next" type="button" data-next>Avanti</button>
+          <a class="btn next" data-finish href={following ? url(`lezioni/${following.slug}/`) : url('album/')} hidden>
+            {following ? `Lezione ${number + 1}` : 'Vai al diploma'}
+          </a>
+        </div>
+      </div>
+    </article>
+
+    <div class="extras">
+      <section class="facts" aria-labelledby="lo-sapevi">
+        <h2 id="lo-sapevi">Lo sapevi?</h2>
+        {lesson.facts.map((fact) => (
+          <div>
+            <h3>{fact.title}</h3>
+            <p>{fact.text}</p>
+          </div>
+        ))}
+      </section>
+
+      <section class="home-lab" aria-labelledby="a-casa">
+        <h2 id="a-casa">Provalo a casa: {lesson.experiment.title.charAt(0).toLowerCase() + lesson.experiment.title.slice(1)}</h2>
+        <div class="home-lab-body">
+          <div>
+            <h3>Ti servono</h3>
+            <ul>{lesson.experiment.materials.map((item) => <li>{item}</li>)}</ul>
+          </div>
+          <div>
+            <h3>Come si fa</h3>
+            <ol>{lesson.experiment.steps.map((step) => <li>{step}</li>)}</ol>
+            {lesson.experiment.warning && <p class="warning"><strong>Attenzione!</strong> {lesson.experiment.warning}</p>}
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</Base>
+
+<script>
+  import '../../styles/stage.css';
+  import { startLesson } from '../../lib/lesson';
+  const lesson = document.querySelector<HTMLElement>('[data-lesson]');
+  if (lesson) void startLesson(lesson);
+</script>
+
+<style>
+  .lesson { display: grid; grid-template-columns: minmax(0, 1fr) clamp(21rem, 31vw, 29rem); min-height: calc(100svh - 5.25rem); }
+  .bench { display: flex; flex-direction: column; background: var(--ink); position: sticky; top: 0; align-self: start; height: calc(100svh - 5.25rem); min-height: 34rem; }
+  .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--emulsion); container-type: size; }
+
+  .panel { display: flex; flex-direction: column; gap: 1.25rem; padding: clamp(1.25rem, 2.4vw, 2.25rem) clamp(1.25rem, 2.4vw, 2.25rem) 0.5rem; background: var(--paper); }
+  .question { color: var(--ink-soft); }
+  h1 { font-size: clamp(1.7rem, 2.5vw, 2.35rem); margin-top: 0.2rem; }
+
+  .dots { display: flex; gap: 0.5rem; }
+  .dots button { width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 2.5px solid var(--ink); background: transparent; font-weight: 750; }
+  .dots button:hover { background: var(--emulsion); }
+  .dots button.is-done { background: var(--tint); color: var(--on-tint); }
+  .dots button[aria-current] { background: var(--ink); color: #fff; }
+
+  .steps section { display: grid; gap: 0.85rem; }
+  .steps section[hidden] { display: none; }
+  .steps section + section:not([hidden]) { margin-top: 2.5rem; }
+  .is-running .steps section + section { margin-top: 0; }
+  .steps h2 { font-size: 1.45rem; }
+  .steps h2:focus { outline: none; box-shadow: none; }
+
+  .task { background: var(--tint); color: var(--on-tint); padding: 0.9rem 1.1rem 1.05rem; margin-top: 0.35rem; }
+  .task-state { font: 400 1rem/1.3 var(--display); margin-bottom: 0.25rem; }
+  .is-done .task { background: var(--ok); color: #fff; }
+
+  .moves { display: flex; gap: 0.75rem; margin-top: auto; padding-block: 0.75rem calc(0.75rem + 5px); position: sticky; bottom: 0; background: var(--paper); z-index: 2; }
+  .next { flex: 1; }
+  .next.is-ready { animation: ready 520ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+  @keyframes ready { 0% { transform: scale(1); } 45% { transform: scale(1.06); } }
+
+  .extras { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .extras > section { padding: clamp(2rem, 5vw, 4.5rem) var(--gutter); }
+  .extras h2 { font-size: clamp(1.5rem, 2.6vw, 2.2rem); margin-bottom: 1.5rem; }
+  .extras h3 { font: 750 1.2rem/1.3 var(--body); margin-bottom: 0.35rem; }
+  .facts { background: var(--emulsion); display: flex; flex-direction: column; gap: 1.5rem; }
+  .facts h2 { margin-bottom: 0; }
+  .facts p { max-width: 34rem; }
+  .home-lab { background: var(--tint); color: var(--on-tint); }
+  .home-lab-body { display: grid; grid-template-columns: minmax(11rem, 1fr) 2fr; gap: 2rem; }
+  .home-lab ul { display: grid; gap: 0.4rem; }
+  .home-lab ul li { padding-left: 1.7rem; position: relative; }
+  .home-lab ul li::before { content: ''; position: absolute; left: 0; top: 0.3em; width: 1rem; height: 1rem; border: 2.5px solid currentColor; border-radius: 3px; }
+  .home-lab ol { list-style: decimal; padding-left: 1.4rem; display: grid; gap: 0.7rem; }
+  .home-lab ol ::marker { font-weight: 750; }
+  .warning { margin-top: 1.25rem; padding: 0.8rem 1.1rem; background: #fff; color: var(--ink); }
+
+  /* Portatili con lo schermo basso: la prova deve restare visibile senza scorrere. */
+  @media (min-width: 60.01rem) and (max-height: 53rem) {
+    .panel { gap: 0.8rem; font-size: 1.05rem; line-height: 1.42; padding-top: 1.1rem; }
+    h1 { font-size: 1.55rem; }
+    .steps h2 { font-size: 1.2rem; }
+    .steps section { gap: 0.6rem; }
+    .dots button { width: 2.4rem; height: 2.4rem; }
+    .task { padding: 0.65rem 1rem 0.75rem; }
+  }
+
+  @media (max-width: 60rem) {
+    /* Sul telefono: prima si legge, poi si gioca. I pulsanti restano sempre a portata di dito. */
+    .lesson { display: flex; flex-direction: column; min-height: 0; scroll-margin-top: 0; }
+    .panel { display: contents; }
+    .panel > * { padding-inline: 1.15rem; }
+    .panel > header { padding-top: 1.1rem; }
+    .dots { margin-top: 0.8rem; }
+    .steps { margin-top: 1rem; }
+    .bench { order: 1; align-self: stretch; height: auto; min-height: 0; position: static; margin-top: 1.25rem; }
+    .moves { order: 2; margin-top: 0; }
+    .stage { flex: none; height: min(56svh, 100vw); min-height: 18rem; }
+    .extras, .home-lab-body { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

@@ -1,0 +1,284 @@
+---
+import FilmNav from '../components/FilmNav.astro';
+import Lumi from '../components/Lumi.astro';
+import { lessonNumber, type LessonSlug } from '../data/lessons';
+import { QUIZ } from '../data/quiz';
+import Base from '../layouts/Base.astro';
+import type { PhotoKind } from '../lib/progress';
+import { url } from '../lib/url';
+
+const PASS = 6;
+const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string; empty: string }[] = [
+  { kind: 'scatto', lesson: 'fermare-il-tempo', step: 5, title: 'Il tuo scatto', empty: 'Qui va la foto che tieni alla fine della lezione 3.' },
+  { kind: 'stampa', lesson: 'stanza-rossa', step: 2, title: 'La stampa fatta a mano', empty: 'Qui va la stampa che appendi nella stanza rossa.' },
+  { kind: 'istantanea', lesson: 'foto-istantanea', step: 5, title: 'L’istantanea', empty: 'Qui va la foto che si sviluppa da sola.' },
+];
+---
+<Base title="Album e diploma | Acchiappaluce" description="Le foto che hai fatto, il quiz finale e il diploma di Acchiappaluce.">
+  <FilmNav current="album" />
+  <main id="contenuto" data-pass={PASS}>
+    <section class="album" aria-labelledby="album">
+      <h1 id="album">Il tuo album</h1>
+      <ul class="snaps">
+        {photos.map(({ kind, lesson, step, title, empty }) => (
+          <li class="snap" data-photo={kind}>
+            <figure>
+              <div class="window">
+                <img alt={title} hidden />
+                <p class="empty">{empty}</p>
+              </div>
+              <figcaption>
+                <strong>{title}</strong>
+                <a data-photo-link href={`${url(`lezioni/${lesson}/`)}#passo-${step}`}>Vai alla lezione {lessonNumber(lesson)}</a>
+              </figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="quiz" aria-labelledby="quiz">
+      <div class="quiz-head">
+        <h2 id="quiz">Il quiz di Lumi</h2>
+        <p>{QUIZ.length} domande. Con {PASS} risposte giuste il diploma è tuo.</p>
+      </div>
+      <form class="quiz-card" data-quiz>
+        <fieldset data-question>
+          <legend tabindex="-1"></legend>
+          <div class="answers" data-answers></div>
+        </fieldset>
+        <p class="explanation" data-explanation aria-live="polite"></p>
+        <div class="quiz-moves">
+          <span data-count></span>
+          <button class="btn btn--tint" type="button" data-continue hidden>Prossima domanda</button>
+        </div>
+      </form>
+      <noscript><p>Per fare il quiz serve JavaScript.</p></noscript>
+    </section>
+
+    <section class="diploma-area" aria-labelledby="diploma">
+      <h2 id="diploma">Il diploma</h2>
+      <p class="locked" data-locked>È ancora in camera oscura. Rispondi bene ad almeno {PASS} domande del quiz e lo vedrai apparire.</p>
+      <div class="unlocked" data-unlocked hidden>
+        <div class="diploma-tools">
+          <label for="nome">Come ti chiami?</label>
+          <input id="nome" type="text" maxlength="40" autocomplete="off" data-name />
+          <button class="btn" type="button" data-print>Stampa il diploma</button>
+        </div>
+        <article class="diploma film" aria-label="Diploma di Acchiappaluce">
+          <div class="diploma-paper">
+            <div class="diploma-text">
+              <p class="diploma-title">Diploma di Acchiappaluce</p>
+              <p>assegnato a</p>
+              <p class="diploma-name" data-diploma-name></p>
+              <p>che sa catturare la luce in una scatola buia, farla riapparire in una stanza rossa e aspettare con pazienza una foto istantanea, senza sventolarla.</p>
+              <p class="diploma-date"><span data-date></span><span data-score></span></p>
+            </div>
+            <div class="diploma-side">
+              <img data-diploma-photo alt="" hidden />
+              <Lumi />
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="restart">
+      <button class="btn btn--quiet" type="button" data-reset>Ricomincia da zero</button>
+      <p>Cancella le prove, le foto e il nome salvati su questo dispositivo. Utile se vuole provare qualcun altro.</p>
+    </section>
+  </main>
+</Base>
+
+<script>
+  import { LESSONS } from '../data/lessons';
+  import { QUIZ } from '../data/quiz';
+  import { sound } from '../lib/audio';
+  import { developFrames } from '../lib/frames';
+  import { progress, type PhotoKind } from '../lib/progress';
+
+  const $ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = document) => root.querySelector<T>(selector)!;
+  const saved = progress();
+  const pass = Number($('[data-pass]').dataset.pass);
+
+  // Le foto raccolte nelle lezioni.
+  for (const holder of document.querySelectorAll<HTMLElement>('[data-photo]')) {
+    const photo = saved.photo(holder.dataset.photo as PhotoKind);
+    if (!photo) continue;
+    const image = $<HTMLImageElement>('img', holder);
+    image.src = photo;
+    image.hidden = false;
+    $('.empty', holder).hidden = true;
+    const link = $<HTMLAnchorElement>('[data-photo-link]', holder);
+    link.textContent = 'Scarica la foto';
+    link.href = photo;
+    link.download = `acchiappaluce-${holder.dataset.photo}.jpg`;
+  }
+
+  // Il diploma.
+  const name = $<HTMLInputElement>('[data-name]');
+  const showName = () => { $('[data-diploma-name]').textContent = name.value.trim() || 'Scrivi qui sopra il tuo nome'; };
+  const updateDiploma = () => {
+    const score = saved.quizScore() ?? 0;
+    const unlocked = score >= pass;
+    $('[data-locked]').hidden = unlocked;
+    $('[data-unlocked]').hidden = !unlocked;
+    if (!unlocked) return;
+    const tasks = LESSONS.reduce((sum, lesson) => sum + saved.tasksDone(lesson.slug).length, 0);
+    const total = LESSONS.reduce((sum, lesson) => sum + lesson.steps.length, 0);
+    $('[data-date]').textContent = new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+    $('[data-score]').textContent = `Quiz: ${score} su ${QUIZ.length}. Prove: ${tasks} su ${total}.`;
+    const photo = saved.photo('istantanea') ?? saved.photo('stampa') ?? saved.photo('scatto');
+    const image = $<HTMLImageElement>('[data-diploma-photo]');
+    if (photo) image.src = photo;
+    image.hidden = !photo;
+  };
+  name.value = saved.name();
+  name.addEventListener('input', () => { saved.setName(name.value.trim()); showName(); });
+  $('[data-print]').addEventListener('click', () => window.print());
+  showName();
+  updateDiploma();
+
+  // Il quiz, una domanda alla volta.
+  const legend = $('[data-question] legend');
+  const answers = $('[data-answers]');
+  const explanation = $('[data-explanation]');
+  const count = $('[data-count]');
+  const next = $<HTMLButtonElement>('[data-continue]');
+  let index = 0;
+  let score = 0;
+
+  const ask = (focus = true) => {
+    const { question, answers: options, correct, explanation: why } = QUIZ[index]!;
+    legend.textContent = question;
+    explanation.textContent = '';
+    count.textContent = `Domanda ${index + 1} di ${QUIZ.length}`;
+    next.hidden = true;
+    answers.replaceChildren(...options.map((option, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'answer';
+      button.textContent = option;
+      button.addEventListener('click', () => {
+        const right = i === correct;
+        if (right) { score++; sound.success(); } else sound.oops();
+        [...answers.children].forEach((element, n) => {
+          (element as HTMLButtonElement).disabled = true;
+          if (n === correct) element.classList.add('is-right');
+          else if (n === i) element.classList.add('is-wrong');
+        });
+        explanation.textContent = `${right ? 'Giusto!' : 'Non proprio.'} ${why}`;
+        next.textContent = index < QUIZ.length - 1 ? 'Prossima domanda' : 'Vedi il risultato';
+        next.hidden = false;
+        next.focus();
+      });
+      return button;
+    }));
+    if (focus) legend.focus();
+  };
+
+  const finish = () => {
+    saved.setQuizScore(score);
+    developFrames();
+    updateDiploma();
+    const passed = score >= pass;
+    legend.textContent = `${score} risposte giuste su ${QUIZ.length}`;
+    explanation.textContent = '';
+    count.textContent = '';
+    next.textContent = 'Rifai il quiz';
+    const comment = document.createElement('p');
+    comment.textContent = passed ? 'Sei ufficialmente un Acchiappaluce! Il diploma ti aspetta qui sotto.' : `Te ne servono ${pass}. Ripassa le lezioni e riprova: Lumi fa il tifo per te.`;
+    answers.replaceChildren(comment);
+    if (passed) {
+      const link = document.createElement('a');
+      link.className = 'btn';
+      link.href = '#diploma';
+      link.textContent = 'Guarda il diploma';
+      answers.append(link);
+    }
+    legend.focus();
+  };
+
+  next.addEventListener('click', () => {
+    index++;
+    if (index < QUIZ.length) return ask();
+    if (index === QUIZ.length) return finish();
+    index = 0;
+    score = 0;
+    ask();
+  });
+  ask(false);
+
+  // Ricominciare: due tocchi, per non cancellare tutto per sbaglio.
+  const reset = $<HTMLButtonElement>('[data-reset]');
+  reset.addEventListener('click', () => {
+    if (!reset.dataset.sure) {
+      reset.dataset.sure = 'si';
+      reset.textContent = 'Sicuro? Tocca ancora per cancellare tutto';
+      return;
+    }
+    saved.reset();
+    location.reload();
+  });
+  reset.addEventListener('blur', () => { delete reset.dataset.sure; reset.textContent = 'Ricomincia da zero'; });
+</script>
+
+<style>
+  section { padding: clamp(2rem, 5vw, 4.5rem) var(--gutter); }
+  h1, h2 { font-size: clamp(2rem, 4.6vw, 3.8rem); }
+
+  .album { background: var(--emulsion); }
+  .snaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: clamp(1.5rem, 3vw, 3rem); margin-top: 2rem; max-width: 76rem; }
+  .snaps li:nth-child(odd) { rotate: -1.6deg; }
+  .snaps li:nth-child(even) { rotate: 1.2deg; }
+  .window { position: relative; aspect-ratio: 1; background: #57616b; }
+  .window img { width: 100%; height: 100%; }
+  .empty { position: absolute; inset: 0; display: grid; place-content: center; padding: 1.5rem; color: #fff; text-align: center; text-wrap: balance; }
+  figcaption { display: grid; gap: 0.15rem; }
+
+  .quiz { background: var(--yellow); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2rem clamp(2rem, 5vw, 5rem); align-items: start; }
+  .quiz-head p { margin-top: 0.75rem; font-size: 1.2rem; max-width: 22rem; }
+  .quiz-card { --tint: var(--ink); --on-tint: #fff; background: #fff; padding: clamp(1.25rem, 3vw, 2.25rem); display: grid; gap: 1.1rem; min-height: 25rem; align-content: start; }
+  legend { font-weight: 750; font-size: clamp(1.25rem, 2vw, 1.55rem); line-height: 1.3; margin-bottom: 1.1rem; }
+  legend:focus { outline: none; box-shadow: none; }
+  .answers { display: grid; gap: 0.6rem; justify-items: start; }
+  .answers :global(.answer) { width: 100%; text-align: left; padding: 0.75rem 1.1rem; border: 2.5px solid var(--ink); border-radius: 0.6rem; background: #fff; line-height: 1.35; }
+  .answers :global(.answer:hover:enabled) { background: var(--emulsion); }
+  .answers :global(.answer:disabled) { cursor: default; color: var(--ink); }
+  .answers :global(.answer.is-right) { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 700; }
+  .answers :global(.answer.is-wrong) { border-style: dashed; text-decoration: line-through; }
+  .explanation { min-height: 3.2em; }
+  .quiz-moves { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.4rem; }
+
+  .diploma-area { background: var(--sky); }
+  .locked { margin-top: 1rem; font-size: 1.2rem; max-width: 36rem; }
+  .diploma-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-block: 1.5rem 2rem; }
+  .diploma-tools label { font-weight: 750; }
+  .diploma-tools input { min-height: 3rem; width: min(20rem, 100%); padding: 0.4rem 1rem; border: 2.5px solid var(--ink); border-radius: 0.6rem; background: #fff; }
+  .diploma { --behind: var(--sky); max-width: 62rem; padding: 1.4rem 1.2rem; }
+  .diploma-paper { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: clamp(1.25rem, 3vw, 2.5rem); align-items: center; background: #fffefb; padding: clamp(1.25rem, 3.5vw, 3rem); }
+  .diploma-text { display: grid; gap: 0.6rem; }
+  .diploma-title { font: 400 clamp(1.5rem, 3.3vw, 2.6rem)/1.1 var(--display); }
+  .diploma-name { font: 400 clamp(1.35rem, 2.7vw, 2.1rem)/1.2 var(--display); color: var(--red); overflow-wrap: anywhere; }
+  .diploma-date { display: grid; margin-top: 0.6rem; color: var(--ink-soft); }
+  .diploma-side { position: relative; display: grid; place-items: center; }
+  .diploma-side img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 0.7rem solid #fff; border-bottom-width: 2.4rem; box-shadow: 0 4px 16px rgb(43 18 56 / 0.35); rotate: 2.5deg; }
+  .diploma-side :global(.lumi) { width: 8.5rem; }
+  .diploma-side img:not([hidden]) + :global(.lumi) { position: absolute; right: -0.8rem; bottom: -0.8rem; width: 6rem; }
+
+  .restart { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; padding-block: 2rem 3rem; }
+  .restart p { max-width: 34rem; }
+
+  @media (max-width: 52rem) {
+    .quiz, .diploma-paper { grid-template-columns: minmax(0, 1fr); }
+    .diploma-side { max-width: 16rem; }
+  }
+
+  @media print {
+    @page { size: A4 landscape; margin: 12mm; }
+    :global(.skip), :global(.nav), .album, .quiz, .restart, .diploma-area > h2, .diploma-tools { display: none !important; }
+    .diploma-area { padding: 0; background: none; }
+    .diploma { --behind: #fff; max-width: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .diploma-paper { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); min-height: 150mm; }
+  }
+</style>
