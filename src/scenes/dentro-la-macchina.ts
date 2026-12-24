@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { sound } from '../lib/audio';
 import type { SceneFactory } from '../lib/lesson';
 import { Stage, clamp01, lerp, mesh, type Vec } from '../lib/stage';
+import { metal, soft } from '../engine/materials';
+import { roundBox, turned } from '../models/kit';
 
 type PartName = 'obiettivo' | 'diaframma' | 'specchio' | 'pentaprisma' | 'otturatore' | 'pellicola';
 
@@ -17,26 +18,30 @@ const PARTS: { value: PartName; label: string; text: string }[] = [
 
 const scene: SceneFactory = ({ host, controls, complete, say }) => {
   const stage = new Stage(host, { aspect: 1.5, fov: 34, orbit: { yaw: 1.3, pitch: 0.55 } });
-  stage.studioLight('#ffb8a6', 0.5);
-  stage.scene.add(new THREE.HemisphereLight('#ffffff', '#ff9c86', 0.6));
-  const floor = mesh(new THREE.CircleGeometry(40, 48), new THREE.ShadowMaterial({ color: '#7a2a3a', opacity: 0.22 }), [0, -1.32, 0], [-Math.PI / 2, 0, 0]);
-  stage.scene.add(floor);
+  stage.atmosphere({
+    sky: { top: '#fffaf5', middle: '#ffe9e0', bottom: '#f59a86' },
+    ambient: 0.62,
+    key: { from: [-5, 9, 7], color: '#fff1dc', power: 2, reach: 8, soft: 6 },
+    back: { from: [6, 4, -7], color: '#ffd0e8', power: 2.2 },
+  });
+  Object.assign(stage.look.grade, { exposure: 1, saturation: 1.12, contrast: 1.1, contact: 0.45, contactStrength: 0.95, bloom: 0.3, threshold: 1.4, vignette: 0.16 });
+  stage.backdrop('#ff7d63', { y: -1.36, radius: 27, height: 22 });
 
   const camera = new THREE.Group();
   stage.scene.add(camera);
 
   // Tutto ciò che copre la vista può diventare trasparente.
   const shell: THREE.MeshStandardMaterial[] = [];
-  const shellMaterial = (parameters: THREE.MeshStandardMaterialParameters) => {
-    const material = new THREE.MeshStandardMaterial(parameters);
+  const shellMaterial = <T extends THREE.MeshStandardMaterial>(material: T) => {
     shell.push(material);
     return material;
   };
-  const leather = shellMaterial({ color: '#33293d', roughness: 0.92 });
-  const chrome = shellMaterial({ color: '#e9ecf3', roughness: 0.24, metalness: 0.85 });
-  const barrel = shellMaterial({ color: '#241d2c', roughness: 0.5, metalness: 0.2 });
-  const steel = new THREE.MeshStandardMaterial({ color: '#cfd4de', roughness: 0.3, metalness: 0.8 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#9ad4ff', roughness: 0.03, metalness: 0, transparent: true, opacity: 0.42, clearcoat: 1, depthWrite: false });
+  const leather = shellMaterial(soft('#17858a', { roughness: 0.82, grain: 0.3, grainScale: 58, rim: 0.3 }));
+  const chrome = shellMaterial(metal('#f3efe6', 0.24));
+  const barrel = shellMaterial(soft('#3a2a4c', { roughness: 0.42, rim: 0.45 }));
+  const steel = metal('#dfe4ee', 0.28);
+  const brass = shellMaterial(metal('#ffcb57', 0.24));
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#8fd0ff', roughness: 0.02, metalness: 0, transparent: true, opacity: 0.4, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.8, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 420, envMapIntensity: 1.8, depthWrite: false });
 
   /** Un gruppo che si allontana di `away` quando la macchina è smontata. */
   const pieces: { group: THREE.Group; away: THREE.Vector3 }[] = [];
@@ -51,37 +56,37 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   // Corpo: un telaio con la finestra per la luce.
   const body = piece([0, 0, 0]);
   const outline = new THREE.Shape();
-  const [w, h, r] = [2.3, 1.2, 0.42];
+  const [w, h, r] = [2.3, 1.2, 0.55];
   outline.moveTo(-w + r, -h);
   outline.lineTo(w - r, -h).quadraticCurveTo(w, -h, w, -h + r);
-  outline.lineTo(w, h).lineTo(-w, h).lineTo(-w, -h + r);
+  outline.lineTo(w, h - 0.12).quadraticCurveTo(w, h, w - 0.12, h).lineTo(-w + 0.12, h).quadraticCurveTo(-w, h, -w, h - 0.12).lineTo(-w, -h + r);
   outline.quadraticCurveTo(-w, -h, -w + r, -h);
   const opening = new THREE.Path([new THREE.Vector2(-0.8, -0.7), new THREE.Vector2(-0.8, 0.75), new THREE.Vector2(0.8, 0.75), new THREE.Vector2(0.8, -0.7)]);
   outline.holes.push(opening);
-  body.add(mesh(new THREE.ExtrudeGeometry(outline, { depth: 0.9, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3 }), leather, [0, 0, -0.42]));
-  body.add(mesh(new RoundedBoxGeometry(4.7, 0.4, 1.08, 4, 0.12), chrome, [0, 1.42, 0.02]));
-  body.add(mesh(new RoundedBoxGeometry(4.6, 0.16, 1.02, 3, 0.07), chrome, [0, -1.27, 0.02]));
-  body.add(mesh(new THREE.TorusGeometry(0.98, 0.07, 16, 48), chrome, [0, 0, 0.55]));
-  const dial = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 36), chrome, [1.15, 1.7, 0.05]);
-  const rewind = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 24), chrome, [-1.8, 1.72, 0]);
-  const button = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 24), new THREE.MeshStandardMaterial({ color: '#e2392d', roughness: 0.35 }), [1.68, 1.68, 0.28]);
+  body.add(mesh(new THREE.ExtrudeGeometry(outline, { depth: 0.82, bevelSize: 0.09, bevelThickness: 0.09, bevelSegments: 6, curveSegments: 20 }), leather, [0, 0, -0.38]));
+  body.add(mesh(roundBox(4.78, 0.46, 1.16, 0.2, 7), chrome, [0, 1.42, 0.02]));
+  body.add(mesh(roundBox(4.5, 0.2, 1.1, 0.1, 5), chrome, [0, -1.25, 0.02]));
+  body.add(mesh(new THREE.TorusGeometry(0.99, 0.11, 20, 64), chrome, [0, 0, 0.55]));
+  const dial = mesh(turned([[0, -0.1], [0.32, -0.1], [0.32, 0.08], [0.24, 0.15], [0, 0.15]], 0.05), chrome, [1.12, 1.72, 0.05]);
+  const rewind = mesh(turned([[0, -0.1], [0.26, -0.1], [0.26, 0.02], [0.34, 0.06], [0.34, 0.16], [0, 0.18]], 0.04), chrome, [-1.75, 1.74, 0]);
+  const button = mesh(turned([[0, -0.1], [0.17, -0.1], [0.17, 0.08], [0.1, 0.13], [0, 0.135]], 0.05), soft('#f2402f', { roughness: 0.28, glow: 0.15 }), [1.7, 1.72, 0.26]);
   const lever = new THREE.Group();
   lever.position.set(1.95, 1.7, -0.12);
-  lever.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 24), steel));
-  lever.add(mesh(new RoundedBoxGeometry(0.85, 0.09, 0.2, 3, 0.04), steel, [-0.36, 0.02, -0.24], [0, 0.45, 0]));
+  lever.add(mesh(turned([[0, -0.08], [0.24, -0.08], [0.24, 0.08], [0, 0.1]], 0.05), steel));
+  lever.add(mesh(roundBox(0.95, 0.11, 0.24, 0.055, 5), steel, [-0.36, 0.02, -0.24], [0, 0.45, 0]));
   body.add(dial, rewind, button, lever);
 
   // Gobba che copre il pentaprisma.
   const profile = (points: [number, number][]) => new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
   const slab = (shape: THREE.Shape, width: number, bevel: number, material: THREE.Material) => {
-    const geometry = new THREE.ExtrudeGeometry(shape, { depth: width, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3 });
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: width, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 7 });
     geometry.translate(0, 0, -width / 2);
     geometry.rotateY(-Math.PI / 2); // il profilo è disegnato di lato: z della macchina = x del disegno
     return mesh(geometry, material);
   };
   const cover = piece([0, 2.1, 0]);
-  cover.add(slab(profile([[-0.5, 1.58], [0.5, 1.58], [0.62, 1.95], [0.12, 2.42], [-0.5, 2.2]]), 1.25, 0.06, chrome));
-  cover.add(mesh(new RoundedBoxGeometry(0.62, 0.42, 0.16, 3, 0.06), barrel, [0, 1.88, -0.6]));
+  cover.add(slab(profile([[-0.46, 1.62], [0.46, 1.62], [0.55, 1.93], [0.1, 2.34], [-0.44, 2.15]]), 1.1, 0.13, chrome));
+  cover.add(mesh(roundBox(0.66, 0.46, 0.2, 0.1, 5), barrel, [0, 1.88, -0.6]));
   const plate = document.createElement('canvas');
   plate.width = 256;
   plate.height = 72;
@@ -89,17 +94,16 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   const drawPlate = () => {
     ink.clearRect(0, 0, 256, 72);
     ink.fillStyle = '#2b1238';
-    ink.font = '46px "Dela Gothic One", sans-serif';
+    ink.font = '54px "Bagel Fat One", sans-serif';
     ink.textAlign = 'center';
-    ink.fillText('LUMI', 128, 52);
+    ink.fillText('FOTINO', 128, 50);
     plateTexture.needsUpdate = true;
   };
   const plateTexture = new THREE.CanvasTexture(plate);
   plateTexture.colorSpace = THREE.SRGBColorSpace;
-  void document.fonts.load('46px "Dela Gothic One"').then(drawPlate, drawPlate);
-  const plateMaterial = shellMaterial({ map: plateTexture, transparent: true, roughness: 0.6 });
-  const name = mesh(new THREE.PlaneGeometry(1, 0.28), plateMaterial, [0, 1.78, 0.635], [-0.31, 0, 0]);
-  name.position.z = 0.655;
+  void document.fonts.load('54px "Bagel Fat One"').then(drawPlate, drawPlate);
+  const plateMaterial = shellMaterial(new THREE.MeshStandardMaterial({ map: plateTexture, transparent: true, roughness: 0.6 }));
+  const name = mesh(new THREE.PlaneGeometry(1.02, 0.29), plateMaterial, [0, 1.77, 0.655], [0.283, 0, 0]);
   name.castShadow = false;
   cover.add(name);
 
@@ -107,9 +111,11 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   prism.add(slab(profile([[-0.38, 1.6], [0.42, 1.6], [0.52, 1.93], [0.1, 2.3], [-0.38, 2.12]]), 0.95, 0.01, glass));
 
   const mirrorPiece = piece([0, 0, 1.25], 'specchio');
+  const mirrorGlass = metal('#e8f2ff', 0.06);
+  mirrorGlass.envMapIntensity = 0.55;
   const mirror = new THREE.Group();
   mirror.position.set(0, 0.56, -0.4);
-  mirror.add(mesh(new THREE.BoxGeometry(1.46, 1.42, 0.05), new THREE.MeshStandardMaterial({ color: '#f4f9ff', roughness: 0.04, metalness: 1 }), [0, -0.71, 0]));
+  mirror.add(mesh(roundBox(1.46, 1.42, 0.06, 0.03), metal('#f4f9ff', 0.04), [0, -0.71, 0]));
   mirrorPiece.add(mirror);
   const MIRROR_DOWN = -Math.PI / 4;
   const MIRROR_UP = -Math.PI / 2;
@@ -120,7 +126,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   const frameShape = new THREE.Shape([new THREE.Vector2(-1.05, -0.95), new THREE.Vector2(1.05, -0.95), new THREE.Vector2(1.05, 0.95), new THREE.Vector2(-1.05, 0.95)]);
   frameShape.holes.push(new THREE.Path([new THREE.Vector2(-0.78, -0.55), new THREE.Vector2(-0.78, 0.55), new THREE.Vector2(0.78, 0.55), new THREE.Vector2(0.78, -0.55)]));
   shutter.add(mesh(new THREE.ExtrudeGeometry(frameShape, { depth: 0.05, bevelEnabled: false }), steel, [0, 0, -0.5]));
-  const curtainMaterial = new THREE.MeshStandardMaterial({ color: '#4a4152', roughness: 0.45, metalness: 0.5 });
+  const curtainMaterial = metal('#8a7f99', 0.38);
   const makeCurtain = () => {
     const curtain = new THREE.Group();
     for (let i = 0; i < 4; i++) curtain.add(mesh(new THREE.BoxGeometry(1.6, 0.27, 0.015), curtainMaterial, [0, -0.42 + i * 0.28, i * 0.006]));
@@ -159,38 +165,52 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   film.add(imprint);
   const canister = new THREE.Group();
   canister.position.set(-1.85, 0, -0.32);
-  canister.add(mesh(new THREE.CylinderGeometry(0.33, 0.33, 1.3, 32), new THREE.MeshStandardMaterial({ color: '#ffc70f', roughness: 0.4 })));
-  canister.add(mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.34, 32), new THREE.MeshStandardMaterial({ color: '#d3121d', roughness: 0.4 }), [0, -0.2, 0]));
-  for (const y of [-0.68, 0.68]) canister.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.07, 32), steel, [0, y, 0]));
+  canister.add(mesh(new THREE.CylinderGeometry(0.33, 0.33, 1.3, 40), soft('#ffd02a', { roughness: 0.35 })));
+  canister.add(mesh(new THREE.CylinderGeometry(0.336, 0.336, 0.36, 40), soft('#ea3b2c', { roughness: 0.35 }), [0, -0.2, 0]));
+  for (const y of [-0.68, 0.68]) canister.add(mesh(turned([[0, -0.045], [0.37, -0.045], [0.37, 0.045], [0, 0.045]], 0.03), steel, [0, y, 0]));
   canister.add(mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.2, 16), steel, [0, 0.78, 0]));
-  const spool = mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.55, 12), new THREE.MeshStandardMaterial({ color: '#2b2332', roughness: 0.6, flatShading: true }), [1.85, 0, -0.36]);
+  const spool = mesh(turned([[0, -0.8], [0.34, -0.8], [0.34, -0.7], [0.2, -0.68], [0.2, 0.68], [0.34, 0.7], [0.34, 0.8], [0, 0.8]], 0.04), soft('#3a2a4c', { roughness: 0.5 }), [1.85, 0, -0.36]);
   film.add(canister, spool);
 
   const back = piece([0, 0, -5.6]);
-  back.add(mesh(new RoundedBoxGeometry(4.6, 2.4, 0.14, 4, 0.06), leather, [0, 0, -0.62]));
+  back.add(mesh(roundBox(4.66, 2.44, 0.18, 0.09, 5), leather, [0, 0, -0.62]));
 
   // Obiettivo.
   const lens = piece([0, 0, 3.9], 'obiettivo');
-  const tube = (radius: number, depth: number, z: number, material: THREE.Material) => {
-    const geometry = new THREE.CylinderGeometry(radius, radius, depth, 56, 1, true);
+  // Il barilotto: anelli torniti, uno zigrinato, uno di ottone, uno con le tacche delle distanze.
+  const ring = (profile: [number, number][], material: THREE.Material, round = 0.05) => {
+    const geometry = turned(profile, round, 72);
     geometry.rotateX(Math.PI / 2);
-    lens.add(mesh(geometry, material, [0, 0, z]));
+    lens.add(mesh(geometry, material));
   };
   barrel.side = THREE.DoubleSide;
-  tube(0.86, 1.15, 1.15, barrel);
-  tube(0.9, 0.12, 0.66, chrome);
-  tube(0.8, 0.3, 1.8, barrel);
-  const ridge = new THREE.BoxGeometry(0.075, 0.075, 0.42);
-  const ridges = new THREE.InstancedMesh(ridge, barrel, 44);
+  ring([[0.78, 0.6], [0.92, 0.6], [0.92, 0.76], [0.88, 0.78], [0.78, 0.78]], chrome);
+  ring([[0.78, 0.78], [0.87, 0.78], [0.87, 1.0], [0.78, 1.0]], barrel);
+  ring([[0.78, 1.0], [0.9, 1.0], [0.9, 1.1], [0.78, 1.1]], brass);
+  ring([[0.78, 1.1], [0.89, 1.1], [0.89, 1.62], [0.78, 1.62]], barrel);
+  ring([[0.76, 1.62], [0.84, 1.62], [0.86, 1.95], [0.9, 2.02], [0.86, 2.08], [0.78, 2.06], [0.74, 1.8], [0.74, 1.62]], barrel);
+  ring([[0.7, 1.9], [0.75, 1.9], [0.75, 1.94], [0.7, 1.94]], brass, 0.01);
+  const ridges = new THREE.InstancedMesh(roundBox(0.1, 0.085, 0.42, 0.035, 3), barrel, 40);
+  ridges.castShadow = true;
   const dummy = new THREE.Object3D();
-  for (let i = 0; i < 44; i++) {
-    const a = (i / 44) * Math.PI * 2;
-    dummy.position.set(Math.cos(a) * 0.89, Math.sin(a) * 0.89, 1.3);
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    dummy.position.set(Math.cos(a) * 0.9, Math.sin(a) * 0.9, 1.36);
     dummy.rotation.z = a;
     dummy.updateMatrix();
     ridges.setMatrixAt(i, dummy.matrix);
   }
   lens.add(ridges);
+  const ticks = new THREE.InstancedMesh(roundBox(0.012, 0.025, 0.12, 0.004, 1), shellMaterial(soft('#fff6e4')), 24);
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    dummy.position.set(Math.cos(a) * 0.872, Math.sin(a) * 0.872, 0.89);
+    dummy.rotation.z = a;
+    dummy.updateMatrix();
+    ticks.setMatrixAt(i, dummy.matrix);
+  }
+  dummy.rotation.set(0, 0, 0);
+  lens.add(ticks);
   for (const [z, radius, depth] of [[1.75, 0.74, 0.2], [1.35, 0.66, 0.13], [0.8, 0.6, 0.16]] as const) {
     const element = mesh(new THREE.SphereGeometry(1, 40, 28), glass, [0, 0, z]);
     element.scale.set(radius, radius, depth);
@@ -200,11 +220,11 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
 
   // Diaframma a sette lamelle, ricalcolato quando cambia apertura.
   const iris = piece([0, 0, 2.4], 'diaframma');
-  const ringMesh = mesh(new THREE.TorusGeometry(0.76, 0.05, 12, 48), steel, [0, 0, 1.05]);
+  const ringMesh = mesh(new THREE.TorusGeometry(0.77, 0.06, 14, 64), brass, [0, 0, 1.05]);
   iris.add(ringMesh);
   const BLADES = 7;
   const blades = Array.from({ length: BLADES }, (_, i) => {
-    const blade = mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: i % 2 ? '#5a4f66' : '#6d6179', roughness: 0.4, metalness: 0.5, side: THREE.DoubleSide }), [0, 0, 1.05 + i * 0.003]);
+    const blade = mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: i % 2 ? '#8d80a0' : '#a99bbd', roughness: 0.36, metalness: 0.8, side: THREE.DoubleSide }), [0, 0, 1.05 + i * 0.003]);
     iris.add(blade);
     return blade;
   });
@@ -244,7 +264,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
     const path = points.map((p) => new THREE.Vector3(...p));
     const lengths = path.slice(1).map((p, i) => p.distanceTo(path[i]!));
     const total = lengths.reduce((a, b) => a + b, 0);
-    const material = new THREE.MeshBasicMaterial({ color: '#ffd52e', transparent: true, opacity: 0.55, depthTest: false });
+    const material = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc21a').multiplyScalar(1.9), transparent: true, opacity: 0.6, depthTest: false });
     const tubes = lengths.map(() => {
       const tubeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1, 12), material);
       tubeMesh.renderOrder = 5;
@@ -252,7 +272,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
       return tubeMesh;
     });
     const count = Math.round(total * 1.6);
-    const photons = new THREE.InstancedMesh(new THREE.SphereGeometry(0.095, 14, 10), new THREE.MeshBasicMaterial({ color: '#fffbe0', depthTest: false }), count);
+    const photons = new THREE.InstancedMesh(new THREE.SphereGeometry(0.095, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.8, 2), depthTest: false }), count);
     photons.renderOrder = 6;
     photons.frustumCulled = false;
     group.add(photons);

@@ -1,5 +1,5 @@
 @import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
-@import '@fontsource/dela-gothic-one/latin-400.css';
+@import '@fontsource/bagel-fat-one/latin-400.css';
 
 /*
  * Colori presi dal mondo della pellicola: le scatole di cartone dei rullini,
@@ -15,7 +15,7 @@
   --sky: #62bdf3;
   --ok: #14784a;
 
-  --display: 'Dela Gothic One', 'Arial Black', sans-serif;
+  --display: 'Bagel Fat One', 'Arial Rounded MT Bold', 'Arial Black', sans-serif;
   --body: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible', Verdana, sans-serif;
 
   --tint: var(--yellow);

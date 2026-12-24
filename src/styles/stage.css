@@ -15,15 +15,22 @@
   white-space: nowrap; will-change: transform;
 }
 
+.stage .fotino-spot { position: absolute; z-index: 3; left: 0.75rem; top: 0.75rem; width: 8.5rem; height: 9.5rem; pointer-events: none; }
+.stage .fotino-spot canvas { inset: -25%; width: 150%; height: 150%; max-width: none; }
+
 .bubble {
-  position: absolute; z-index: 3; left: 1rem; top: 1rem; display: flex; align-items: center; gap: 0.75rem;
-  max-width: min(27rem, calc(100% - 2rem)); padding: 0.6rem 1.1rem 0.65rem 0.6rem;
-  background: #fff; color: var(--ink); border-radius: 2.2rem 2.2rem 2.2rem 0.5rem; line-height: 1.35;
-  box-shadow: 0 4px 0 rgb(43 18 56 / 0.28); pointer-events: none;
+  position: absolute; z-index: 3; left: 9.4rem; top: 1.6rem;
+  max-width: min(23rem, calc(100% - 10.4rem)); padding: 0.85rem 1.3rem 0.95rem;
+  background: #fff; color: var(--ink); border-radius: 1.7rem; font-size: 1.1rem; line-height: 1.35;
+  box-shadow: 0 0.6rem 1.6rem rgb(43 18 56 / 0.2); pointer-events: none; transform-origin: 0 2rem;
 }
-.bubble .lumi { width: 3.1rem; height: 3.1rem; flex: none; }
-.bubble.is-talking { animation: bubble-in 260ms cubic-bezier(0.3, 1.5, 0.5, 1); }
-@keyframes bubble-in { from { transform: scale(0.9); opacity: 0; } }
+/* La punta del fumetto, curva verso la bocca di Fotino. */
+.bubble::before {
+  content: ''; position: absolute; left: -1.15rem; top: 1.35rem; width: 1.7rem; height: 1.7rem;
+  background: radial-gradient(circle at 0 0, transparent 1.15rem, #fff 1.2rem);
+}
+.bubble.is-talking { animation: bubble-in 320ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes bubble-in { from { transform: scale(0.7); opacity: 0; } }
 
 .flash { position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; pointer-events: none; }
 
@@ -79,8 +86,9 @@ input:focus-visible + .option { outline: 3px solid #fff; outline-offset: 3px; }
 @media (max-width: 60rem) {
   .controls { gap: 0.75rem 1.25rem; padding-inline: 1rem; }
   .slider { flex: 1 1 100%; }
-  .bubble { left: 0.6rem; top: 0.6rem; font-size: 1rem; }
-  .bubble .lumi { width: 2.5rem; height: 2.5rem; }
+  .stage .fotino-spot { left: 0.2rem; top: 0.2rem; width: 6rem; height: 6.75rem; }
+  .bubble { left: 6.5rem; top: 0.8rem; max-width: calc(100% - 7.2rem); padding: 0.6rem 1rem 0.7rem; font-size: 1rem; }
+  .bubble::before { top: 0.9rem; }
 }
 
 /* Lezione 3: il mirino. */

@@ -1,7 +1,6 @@
 ---
 import { LESSONS, lessonNumber, type Lesson } from '../../data/lessons';
 import FilmNav from '../../components/FilmNav.astro';
-import Lumi from '../../components/Lumi.astro';
 import Base from '../../layouts/Base.astro';
 import { url } from '../../lib/url';
 
@@ -24,10 +23,8 @@ const number = lessonNumber(lesson.slug);
         <div class="stage" data-stage>
           <p class="loading">Preparo la scena…</p>
           <p class="broken">Qui dovrebbe esserci una scena in 3D, ma questo browser non riesce a mostrarla. Prova ad aggiornarlo o a usare un altro dispositivo. Le spiegazioni puoi leggerle lo stesso.</p>
-          <div class="bubble" data-bubble aria-live="polite" hidden>
-            <Lumi />
-            <p data-bubble-text></p>
-          </div>
+          <div class="fotino-spot" data-fotino aria-hidden="true"></div>
+          <div class="bubble" data-bubble aria-live="polite" hidden><p data-bubble-text></p></div>
         </div>
         <div class="controls" data-controls></div>
       </div>

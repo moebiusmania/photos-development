@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { skyLight, type Sky } from '../engine/environment';
+import { Look } from '../engine/look';
+import { soft, type SoftOptions } from '../engine/materials';
 
 export type Vec = [number, number, number];
 
@@ -16,6 +18,17 @@ interface StageOptions {
   orbit?: { yaw: number; pitch: number };
 }
 
+interface Atmosphere {
+  /** Colori del cielo che illumina tutto. */
+  sky: Sky;
+  /** Forza della luce che arriva dal cielo. */
+  ambient?: number;
+  background?: THREE.ColorRepresentation;
+  key?: { from: Vec; color?: THREE.ColorRepresentation; power: number; reach?: number; soft?: number };
+  /** Luce fredda da dietro, che stacca le sagome dallo sfondo. */
+  back?: { from: Vec; color?: THREE.ColorRepresentation; power: number };
+}
+
 interface Label { element: HTMLElement; anchor: THREE.Object3D | THREE.Vector3; offset: THREE.Vector3; visible: boolean }
 
 /** Renderer, telecamera, etichette e animazioni condivisi da tutte le scene. */
@@ -24,9 +37,10 @@ export class Stage {
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
   readonly canvas: HTMLCanvasElement;
+  readonly look: Look;
   orbit: { yaw: number; pitch: number };
   /** Sostituibile da chi deve disegnare in più passaggi. */
-  render = () => this.renderer.render(this.scene, this.camera);
+  render = () => this.look.render(this.scene, this.camera);
 
   private readonly host: HTMLElement;
   private readonly labelLayer = document.createElement('div');
@@ -51,7 +65,8 @@ export class Stage {
     this.fov = fov;
     this.orbit = orbit;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.look = new Look(this.renderer);
+    this.look.onQuality = () => this.resize();
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.canvas = this.renderer.domElement;
@@ -149,23 +164,45 @@ export class Stage {
     });
   }
 
-  /** Luci da studio e riflessi, per gli oggetti di metallo e vetro. */
-  studioLight(background: THREE.ColorRepresentation, intensity = 0.55) {
-    this.scene.background = new THREE.Color(background);
-    const generator = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = generator.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = intensity;
-    generator.dispose();
-    return this.sun([5, 9, 6], 2.2, 9);
+  /** Cielo, luce principale e controluce: l'aria che si respira nella scena. */
+  atmosphere({ sky, ambient = 1, background, key, back }: Atmosphere) {
+    if (background !== undefined) this.scene.background = new THREE.Color(background);
+    this.scene.environment = skyLight(this.renderer, sky);
+    this.scene.environmentIntensity = ambient;
+    if (back) {
+      const light = new THREE.DirectionalLight(back.color ?? '#a9cfff', back.power);
+      light.position.set(...back.from);
+      this.scene.add(light);
+    }
+    const sun = key && this.sun(key.from, key.power, key.reach ?? 9, key.color);
+    if (sun && key?.soft) sun.shadow.radius = key.soft;
+    return sun;
   }
 
-  sun(position: Vec, intensity: number, reach: number) {
-    const sun = new THREE.DirectionalLight('#fff3dc', intensity);
+  /** Il fondale di carta degli studi fotografici: pavimento e parete senza spigolo. */
+  backdrop(color: THREE.ColorRepresentation, { y = 0, radius = 13, height = 14 } = {}) {
+    const bend = 5;
+    const points = [new THREE.Vector2(0.001, 0), new THREE.Vector2(radius - bend, 0)];
+    for (let i = 1; i <= 14; i++) {
+      const a = (i / 14) * (Math.PI / 2);
+      points.push(new THREE.Vector2(radius - bend + Math.sin(a) * bend, bend - Math.cos(a) * bend));
+    }
+    points.push(new THREE.Vector2(radius, height));
+    const paper = new THREE.Mesh(new THREE.LatheGeometry(points.reverse(), 72), soft(color, { roughness: 0.95, rim: 0, glow: 0.12, side: THREE.DoubleSide }));
+    paper.position.y = y;
+    paper.receiveShadow = true;
+    this.scene.add(paper);
+    return paper;
+  }
+
+  sun(position: Vec, intensity: number, reach: number, color: THREE.ColorRepresentation = '#fff0d8') {
+    const sun = new THREE.DirectionalLight(color, intensity);
     sun.position.set(...position);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.03;
+    sun.shadow.normalBias = 0.035;
+    sun.shadow.radius = 5;
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 60 });
     this.scene.add(sun, sun.target);
     return sun;
@@ -173,6 +210,7 @@ export class Stage {
 
   private tick(now: number) {
     const dt = this.last ? Math.min((now - this.last) / 1000, 0.1) : 1 / 60;
+    this.look.measure(this.last ? (now - this.last) / 1000 : 1 / 60);
     this.last = now;
     this.time += dt;
     for (const step of [...this.tweens]) step(dt);
@@ -232,6 +270,7 @@ export class Stage {
   private resize() {
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
+    this.renderer.setPixelRatio(this.look.pixelRatio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     const half = Math.tan(THREE.MathUtils.degToRad(this.fov / 2));
@@ -241,9 +280,8 @@ export class Stage {
   }
 }
 
-/** Materiale opaco e morbido, da giocattolo di legno. */
-export const matte = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) =>
-  new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...extra });
+/** Materiale opaco e morbido, da giocattolo. */
+export const matte = (color: THREE.ColorRepresentation, extra: SoftOptions = {}) => soft(color, extra);
 
 export function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, position: Vec = [0, 0, 0], rotation: Vec = [0, 0, 0]) {
   const result = new THREE.Mesh(geometry, material);

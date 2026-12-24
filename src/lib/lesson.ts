@@ -1,4 +1,5 @@
 import type { LessonSlug } from '../data/lessons';
+import type { Companion } from '../models/fotino';
 import { sound } from './audio';
 import { ControlPanel } from './controls';
 import { developFrames } from './frames';
@@ -11,7 +12,7 @@ export interface LessonContext {
   /** Segna riuscita la prova del passo indicato. */
   complete: (stepId: string) => void;
   isDone: (stepId: string) => boolean;
-  /** Fa parlare Lumi sopra la scena. Testo vuoto = silenzio. */
+  /** Fa parlare Fotino sopra la scena. Testo vuoto = silenzio. */
   say: (text: string, mood?: 'smile' | 'wow') => void;
 }
 
@@ -43,19 +44,24 @@ export async function startLesson(root: HTMLElement) {
   const host = find(root, '[data-stage]');
   const bubble = find(root, '[data-bubble]');
   const bubbleText = find(root, '[data-bubble-text]');
+  const spot = find(root, '[data-fotino]');
   const previous = find<HTMLButtonElement>(root, '[data-previous]');
   const next = find<HTMLButtonElement>(root, '[data-next]');
   const finish = find<HTMLAnchorElement>(root, '[data-finish]');
   const dots = [...root.querySelectorAll<HTMLButtonElement>('[data-goto]')];
   const controls = new ControlPanel(find(root, '[data-controls]'));
   let scene: LessonScene | undefined;
+  let companion: Companion | undefined;
+  let spoken = { text: '', mood: 'smile' as 'smile' | 'wow' };
   let current = 0;
 
   const isDone = (stepId: string) => progress().tasksDone(slug).includes(stepId);
 
   const say: LessonContext['say'] = (text, mood = 'smile') => {
+    spoken = { text, mood };
+    companion?.fotino.feel(text ? mood : 'smile');
+    companion?.fotino.talk(text);
     bubble.hidden = !text;
-    bubble.classList.toggle('is-wow', mood === 'wow');
     bubble.classList.remove('is-talking');
     void bubble.offsetWidth; // fa ripartire l'animazione
     bubble.classList.add('is-talking');
@@ -101,7 +107,9 @@ export async function startLesson(root: HTMLElement) {
   root.classList.add('is-running');
 
   try {
-    const { default: createScene } = await SCENES[slug]();
+    const [{ default: createScene }, { Companion }] = await Promise.all([SCENES[slug](), import('../models/fotino')]);
+    companion = new Companion(spot);
+    companion.fotino.wave();
     scene = createScene({
       host,
       controls,
@@ -110,11 +118,13 @@ export async function startLesson(root: HTMLElement) {
       complete(stepId) {
         if (!progress().completeTask(slug, stepId)) return;
         sound.success();
+        companion?.fotino.cheer();
         refreshTasks();
         developFrames();
       },
     });
     scene.enter(steps[current]!.dataset.step!);
+    say(spoken.text, spoken.mood);
     host.classList.add('is-ready');
   } catch (error) {
     console.error(error);

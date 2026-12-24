@@ -39,7 +39,7 @@ src/
   physics/     pure, tested models: pinhole optics, exposure, paper darkening, instant dyes
   scenes/      one three.js scene per lesson, loaded only on its page
   lib/         stage (renderer, camera, labels), controls, lesson runner, village, film camera
-  components/  film-strip menu, frames, Lumi the mascot
+  components/  film-strip menu, frames, Fotino the mascot
   pages/       home, lessons, album
 ```
 

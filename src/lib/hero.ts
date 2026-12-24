@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Stage, reducedMotion } from './stage';
-import { createVillage } from './village';
+import { createVillage, lightVillage } from '../models/village';
 
 /** La copertina: un negativo a colori che torna positivo sotto la lente. */
 export function startHero(host: HTMLElement, loupe: HTMLElement) {
   const stage = new Stage(host, { aspect: 1.2, fov: 42, orbit: { yaw: 0, pitch: 0 } });
   const village = createVillage();
   stage.scene.add(village.scene);
+  lightVillage(stage);
   void stage.fly([0, 1.9, 5.6], [0, 2.75, 0], 0);
 
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });

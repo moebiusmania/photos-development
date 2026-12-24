@@ -3,7 +3,7 @@ import { takePhoto } from '../lib/film-camera';
 import type { SceneFactory } from '../lib/lesson';
 import { progress } from '../lib/progress';
 import { Stage } from '../lib/stage';
-import { createVillage } from '../lib/village';
+import { createVillage, lightVillage } from '../models/village';
 import { APERTURES, FILMS, SHUTTERS, isFrozen, isTrail, stopsOff, verdict, type Settings } from '../physics/exposure';
 
 type Subject = 'gatto' | 'girandola' | 'faro';
@@ -26,6 +26,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   const stage = new Stage(host, { aspect: 1.35, fov: 40, orbit: { yaw: 0.3, pitch: 0.1 } });
   const village = createVillage();
   stage.scene.add(village.scene);
+  lightVillage(stage);
   stage.fly([0, 1.9, 4.6], [0, 1.85, 0], 0);
 
   host.insertAdjacentHTML('beforeend', `

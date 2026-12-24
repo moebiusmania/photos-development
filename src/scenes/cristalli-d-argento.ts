@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { sound } from '../lib/audio';
 import type { SceneFactory } from '../lib/lesson';
+import { metal, soft } from '../engine/materials';
+import { reshape, roundBox, turned } from '../models/kit';
+import { createSky } from '../models/village';
 import { Stage, clamp01, lerp, matte, mesh, smooth } from '../lib/stage';
 
 const WIDTH = 9;
@@ -39,9 +42,14 @@ const PATTERNS: Record<Pattern, (c: CanvasRenderingContext2D) => void> = {
 
 const scene: SceneFactory = ({ host, controls, complete, say }) => {
   const stage = new Stage(host, { aspect: 1.5, fov: 36, orbit: { yaw: 0, pitch: 0 } });
-  stage.scene.background = new THREE.Color('#ffcb6b');
-  stage.scene.add(new THREE.HemisphereLight('#ffffff', '#c9b0ea', 1.9));
-  stage.sun([4, 6, 12], 1.9, 9).shadow.camera.far = 40;
+  stage.atmosphere({
+    sky: { top: '#ffffff', middle: '#fff3e6', bottom: '#d8c4ff', boxes: [{ from: [0.5, 0.7, 0.9], size: 0.5, color: '#ffffff', power: 4 }, { from: [-0.9, 0.2, 0.6], size: 0.35, color: '#ffd2f0', power: 3 }, { from: [0.1, -0.8, 0.7], size: 0.3, color: '#bfe2ff', power: 2.5 }] },
+    ambient: 0.62,
+    key: { from: [5, 7, 9], color: '#ffe9c8', power: 1.7, reach: 9, soft: 4 },
+  });
+  Object.assign(stage.look.grade, { exposure: 1, contact: 0.3, contactStrength: 1, bloom: 0.4, threshold: 1.3, saturation: 1.18, contrast: 1.1, vignette: 0.16 });
+  const dome = createSky('#f2683c', '#ffa63c', '#ffd15c', [0.4, 0.3, -1]);
+  stage.scene.add(dome);
 
   // Cristalli su una griglia un po’ disordinata.
   const spots: { x: number; y: number; z: number; tilt: THREE.Euler; size: number }[] = [];
@@ -59,10 +67,12 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
     }
   }
   const count = spots.length;
-  const hexagon = new THREE.CylinderGeometry(0.135, 0.135, 0.06, 6);
-  const crystals = new THREE.InstancedMesh(hexagon, new THREE.MeshStandardMaterial({ roughness: 0.8, flatShading: true }), count);
+  // Tavolette a sei lati con gli spigoli smussati, come caramelle.
+  const hexagon = turned([[0, -0.042], [0.1, -0.042], [0.14, -0.012], [0.14, 0.012], [0.1, 0.042], [0, 0.042]], 0.006, 6).toNonIndexed();
+  hexagon.computeVertexNormals();
+  const crystals = new THREE.InstancedMesh(hexagon, soft('#ffffff', { roughness: 0.2, rim: 0.3, glow: 0 }), count);
   const grains = new THREE.InstancedMesh(hexagon, matte('#0d0812'), count);
-  const specks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffb400' }), count);
+  const specks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.7, 0.25) }), count);
   crystals.castShadow = crystals.receiveShadow = true;
   for (const instanced of [crystals, grains, specks]) instanced.frustumCulled = false;
 
@@ -74,14 +84,14 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   const printed = new Float32Array(count);
 
   const negative = new THREE.Group();
-  const gelatin = mesh(new THREE.BoxGeometry(WIDTH + 0.5, HEIGHT + 0.5, 0.45), new THREE.MeshStandardMaterial({ color: '#d9c8f5', transparent: true, opacity: 0.2, roughness: 0.2, depthWrite: false }), [0, 0, -0.1]);
-  const plastic = mesh(new THREE.BoxGeometry(WIDTH + 0.5, HEIGHT + 0.5, 0.14), new THREE.MeshStandardMaterial({ color: '#c3aee6', transparent: true, opacity: 0.85, roughness: 0.3 }), [0, 0, -0.42]);
+  const gelatin = mesh(roundBox(WIDTH + 0.6, HEIGHT + 0.6, 0.56, 0.2, 6), new THREE.MeshPhysicalMaterial({ color: '#e3d2ff', transparent: true, opacity: 0.2, roughness: 0.06, clearcoat: 1, depthWrite: false }), [0, 0, -0.1]);
+  const plastic = mesh(roundBox(WIDTH + 0.6, HEIGHT + 0.6, 0.2, 0.09, 5), soft('#8f6fd6', { transparent: true, opacity: 0.94, roughness: 0.3 }), [0, 0, -0.42]);
   gelatin.castShadow = false;
   negative.add(plastic, gelatin, crystals, specks);
   stage.scene.add(negative);
 
   const paper = new THREE.Group();
-  const sheet = mesh(new THREE.BoxGeometry(WIDTH + 0.5, HEIGHT + 0.5, 0.1), matte('#fffdfa'), [0, 0, -0.1]);
+  const sheet = mesh(roundBox(WIDTH + 0.6, HEIGHT + 0.6, 0.12, 0.05, 4), matte('#fffdfa'), [0, 0, -0.1]);
   paper.add(sheet, grains);
   stage.scene.add(paper);
 
@@ -90,9 +100,9 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   strip.width = 1024;
   strip.height = 256;
   const paint = strip.getContext('2d')!;
-  paint.fillStyle = '#b39dd6';
+  paint.fillStyle = '#8a6cc9';
   paint.fillRect(0, 0, 1024, 256);
-  paint.fillStyle = '#c9b7ea';
+  paint.fillStyle = '#b79be8';
   for (let x = 4; x < 1024; x += 256) paint.fillRect(x + 4, 44, 240, 168);
   paint.globalCompositeOperation = 'destination-out';
   for (let x = 10; x < 1024; x += 32) for (const y of [12, 226]) { paint.beginPath(); paint.roundRect(x, y, 16, 18, 4); paint.fill(); }
@@ -101,19 +111,35 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   stripTexture.wrapS = THREE.RepeatWrapping;
   stripTexture.repeat.x = 2;
   const stripMaterial = new THREE.MeshStandardMaterial({ map: stripTexture, transparent: true, alphaTest: 0.05, roughness: 0.3, side: THREE.DoubleSide });
-  const filmStrip = mesh(new THREE.PlaneGeometry(78, 9.75, 80, 1), stripMaterial, [0, 0, 0.6]);
-  filmStrip.castShadow = false;
+  // Al centro è piatta, ai lati si arriccia; a sinistra rientra nel suo rullino.
+  const ribbon = mesh(reshape(new THREE.PlaneGeometry(78, 9.75, 160, 1), (p) => {
+    const away = Math.max(0, Math.abs(p.x) - 7);
+    p.z = p.x < 0 ? -0.012 * away * away : 0.03 * away * away - 0.0009 * away ** 3;
+  }), stripMaterial);
+  ribbon.castShadow = false;
+  const filmStrip = new THREE.Group();
+  filmStrip.position.z = 0.6;
+  const canister = new THREE.Group();
+  const can = [soft('#16a59c', { roughness: 0.34, transparent: true }), soft('#fff3dc', { roughness: 0.34, transparent: true }), metal('#eceff6', 0.22)] as const;
+  can[2].transparent = true;
+  canister.add(mesh(new THREE.CylinderGeometry(4.2, 4.2, 10.6, 64), can[0]), mesh(new THREE.CylinderGeometry(4.24, 4.24, 3, 64), can[1], [0, -1.7, 0]));
+  for (const y of [-5.5, 5.5]) canister.add(mesh(turned([[0, -0.4], [4.6, -0.4], [4.6, 0.4], [0, 0.4]], 0.3, 64), can[2], [0, y, 0]));
+  canister.add(mesh(turned([[0, 0], [1.3, 0], [1.3, 1.6], [0, 1.6]], 0.3, 32), can[2], [0, 5.8, 0]));
+  canister.position.set(-19.5, 0, -4.4);
+  filmStrip.add(ribbon, canister);
   stage.scene.add(filmStrip);
 
+  const fadeStrip = (opacity: number) => { for (const material of [stripMaterial, ...can]) material.opacity = opacity; };
+
   // Liquido che scorre da sinistra a destra.
-  const liquidMaterial = new THREE.MeshStandardMaterial({ color: '#ff9d3c', transparent: true, opacity: 0, roughness: 0.05, depthWrite: false });
-  const liquid = mesh(new THREE.BoxGeometry(1, HEIGHT + 0.7, 0.6), liquidMaterial, [0, 0, 0.1]);
+  const liquidMaterial = new THREE.MeshPhysicalMaterial({ color: '#ff9d3c', transparent: true, opacity: 0, roughness: 0.03, clearcoat: 1, depthWrite: false });
+  const liquid = mesh(new THREE.BoxGeometry(1, HEIGHT + 0.7, 0.62), liquidMaterial, [0, 0, 0.1]);
   liquid.castShadow = false;
   stage.scene.add(liquid);
 
   // Fotoni.
   const POOL = 260;
-  const photons = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff27a' }), POOL);
+  const photons = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.7, 0.9) }), POOL);
   photons.frustumCulled = false;
   stage.scene.add(photons);
   const flights = Array.from({ length: POOL }, () => ({ from: new THREE.Vector3(), to: new THREE.Vector3(), k: 1, speed: 1 }));
@@ -381,7 +407,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
       switch (next) {
         case 'zoom': {
           reset(false, false);
-          stripMaterial.opacity = 1;
+          fadeStrip(1);
           void stage.fly([-9, 5, 44], [0, 0, 0], 0);
           const zoom = controls.readout('Ingrandimento', '×1');
           const dive = controls.button('Tuffati!', () => {
@@ -392,7 +418,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
             wake(4.5);
             void stage.tween(3.4, (k) => {
               zoom.set(`×${Math.round(5000 ** k).toLocaleString('it')}`);
-              stripMaterial.opacity = 1 - smooth((k - 0.62) / 0.3);
+              fadeStrip(1 - smooth((k - 0.62) / 0.3));
               appear = clamp01((k - 0.62) / 0.38);
             }).then(() => {
               if (step !== 'zoom') return;

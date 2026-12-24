@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { sound } from '../lib/audio';
 import { readTarget } from '../lib/film-camera';
@@ -7,6 +6,10 @@ import type { SceneFactory } from '../lib/lesson';
 import { photoTexture } from '../lib/photo';
 import { createNegativeMaterial, createPrintMaterial } from '../lib/print-material';
 import { progress } from '../lib/progress';
+import { skyLight } from '../engine/environment';
+import { houseLights, metal, painted } from '../engine/materials';
+import { Clay } from '../engine/sculpt';
+import { Kit, reshape, roundBox, turned } from '../models/kit';
 import { Stage, lerp, matte, mesh, type Vec } from '../lib/stage';
 import { IDEAL_DEVELOP, IDEAL_EXPOSURE, printStrength, printVerdict } from '../physics/darkroom';
 
@@ -26,55 +29,103 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
   stage.scene.background = new THREE.Color('#000000');
   const photo = photoTexture();
 
-  // Luci della stanza.
-  const ambient = new THREE.HemisphereLight('#ffffff', '#ffffff', 0);
-  const lamp = stage.sun([3, 9, 5], 0, 10);
-  const safelight = new THREE.PointLight('#ff2a1a', 0, 30, 1.2);
-  safelight.position.set(1, 4.9, -0.4);
-  const fingers = new THREE.PointLight('#9db4ff', 0, 2.1, 1.4);
-  stage.scene.add(ambient, safelight, fingers);
+  // Luci della stanza. Ogni luce ha il suo «cielo»: rosso con la lampada di sicurezza, bianco con quella normale.
+  const skies = {
+    rossa: skyLight(stage.renderer, { top: '#ff4a2e', middle: '#a81812', bottom: '#4a0508', boxes: [{ from: [0.2, 0.9, 0.2], size: 0.5, color: '#ff3a20', power: 3 }] }),
+    bianca: skyLight(stage.renderer, { top: '#fff8ea', middle: '#fff0df', bottom: '#d9b48c' }),
+  };
+  stage.scene.environment = skies.rossa;
+  stage.scene.environmentIntensity = 0;
+  Object.assign(stage.look.grade, { contact: 0.4, contactStrength: 0.9, exposure: 1.05, bloom: 0.5, threshold: 1.05, vignette: 0.26 });
+  const lamp = stage.sun([3, 9, 5], 0, 10, '#fff0d8');
+  const safelight = new THREE.SpotLight('#ff2414', 0, 40, 1.25, 0.9, 1.1);
+  safelight.position.set(1, 4.75, 0.2);
+  safelight.target.position.set(0.6, 0, 0.3);
+  safelight.castShadow = true;
+  safelight.shadow.mapSize.set(1024, 1024);
+  safelight.shadow.radius = 6;
+  safelight.shadow.normalBias = 0.04;
+  safelight.shadow.camera.near = 0.6;
+  const halo = new THREE.PointLight('#ff2a16', 0, 26, 1.3);
+  halo.position.set(1, 5.2, 1.4);
+  const fingers = new THREE.PointLight('#a9bdff', 0, 2.3, 1.3);
+  stage.scene.add(safelight, safelight.target, halo, fingers);
 
-  // Muro, tavolo, lampada rossa.
-  stage.scene.add(mesh(new THREE.PlaneGeometry(40, 16), matte('#e9e2d6'), [0, 4, -2.8]));
-  stage.scene.add(mesh(new RoundedBoxGeometry(19, 0.4, 4.6, 3, 0.1), matte('#b98d62'), [0, -0.2, 0]));
-  const bulb = new THREE.MeshStandardMaterial({ color: '#7a0d12', emissive: '#ff1c10', emissiveIntensity: 0 });
-  stage.scene.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 4, 6), matte('#222'), [1, 7.1, -0.6]));
-  stage.scene.add(mesh(new THREE.ConeGeometry(0.7, 0.5, 28, 1, true), matte('#33293d', { side: THREE.DoubleSide }), [1, 5.05, -0.6]));
-  stage.scene.add(mesh(new THREE.SphereGeometry(0.26, 24, 16), bulb, [1, 4.85, -0.6]));
+  // Parete di legno dipinto, mensola con le bottiglie, tavolo di assi.
+  const wall = new Kit();
+  for (let i = 0; i < 30; i++) wall.add(roundBox(0.98, 12, 0.2, 0.06, 3), i % 2 ? '#d9e4dc' : '#cbdad1', [-15 + i * 1.02, 4, -2.9]);
+  wall.add(roundBox(31, 0.36, 0.34, 0.08), '#efe4d0', [0, 0.35, -2.75]);
+  stage.scene.add(wall.build({ roughness: 0.8, grain: 0.1, grainScale: [9, 0.8, 4] }));
+  const table = new Kit();
+  for (let i = 0; i < 6; i++) table.add(roundBox(19.4, 0.4, 0.8, 0.07, 3), ['#d29a62', '#c98d55', '#dba56c'][i % 3]!, [0, -0.2, -2.05 + i * 0.82]);
+  stage.scene.add(table.build({ roughness: 0.6, grain: 0.42, grainScale: [0.9, 14, 14] }));
+  const shelf = new Kit().add(roundBox(5.6, 0.16, 0.9, 0.06), '#c98d55', [5, 4.75, -2.4]);
+  const bottles: [number, string, number][] = [[3, '#8a4a1c', 0.9], [3.8, '#3d6f5a', 1.15], [4.5, '#8a4a1c', 0.75], [6.3, '#b9c7d6', 0.95], [7.1, '#8a4a1c', 1.1]];
+  for (const [x, color, h] of bottles) {
+    shelf.add(turned([[0, 0], [0.27, 0], [0.28, h * 0.62], [0.1, h * 0.82], [0.1, h], [0, h]], 0.07, 28), color, [x, 4.83, -2.4]);
+    shelf.add(roundBox(0.36, 0.26, 0.3, 0.04), '#fff1d6', [x, 4.83 + h * 0.32, -2.26]);
+    shelf.add(turned([[0, 0], [0.12, 0], [0.12, 0.14], [0, 0.14]], 0.03, 20), '#2c1a3a', [x, 4.83 + h, -2.4]);
+  }
+  stage.scene.add(shelf.build({ roughness: 0.35 }));
 
-  // Bacinelle, ognuna con la sua pinza.
-  const TRAY_COLOURS: Record<Tray, string> = { rivelatore: '#f5b83d', arresto: '#e8604c', fissaggio: '#4c9fe0', acqua: '#f4f4f0' };
+  // La lampada di sicurezza.
+  const bulb = new THREE.MeshStandardMaterial({ color: '#7a0d12', emissive: '#ff2412', emissiveIntensity: 0, roughness: 0.4 });
+  const shade = matte('#3d2a55', { side: THREE.DoubleSide, roughness: 0.4, rim: 0.4 });
+  stage.scene.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 4, 8), shade, [1, 7.4, -0.6]));
+  stage.scene.add(mesh(turned([[0.86, 0], [0.84, 0.08], [0.5, 0.42], [0.16, 0.6], [0.1, 0.78], [0, 0.78]], 0.08, 48), shade, [1, 4.86, -0.6]));
+  const bulbMesh = mesh(new THREE.SphereGeometry(0.36, 32, 20), bulb, [1, 4.92, -0.6]);
+  bulbMesh.castShadow = false;
+  stage.scene.add(bulbMesh);
+
+  // Bacinelle con il beccuccio, ognuna con la sua pinza.
+  const TRAY_COLOURS: Record<Tray, string> = { rivelatore: '#ffc53a', arresto: '#f4664e', fissaggio: '#46a0ee', acqua: '#fbf7ee' };
   const trays = Object.fromEntries((Object.keys(TRAYS) as Tray[]).map((name) => {
     const group = new THREE.Group();
-    const plastic = matte(TRAY_COLOURS[name], { roughness: 0.45 });
-    group.add(mesh(new RoundedBoxGeometry(2.3, 0.08, 1.95, 2, 0.03), plastic, [0, 0.04, 0]));
-    for (const [w, d, x, z] of [[2.3, 0.08, 0, 0.94], [2.3, 0.08, 0, -0.94], [0.08, 1.95, 1.11, 0], [0.08, 1.95, -1.11, 0]] as const) {
-      group.add(mesh(new RoundedBoxGeometry(w, 0.42, d, 2, 0.03), plastic, [x, 0.21, z]));
+    const plastic = new Kit();
+    plastic.add(roundBox(2.3, 0.1, 1.96, 0.04), TRAY_COLOURS[name], [0, 0.05, 0]);
+    for (const [w, d, x, z] of [[2.44, 0.13, 0, 0.95], [2.44, 0.13, 0, -0.95], [0.13, 1.96, 1.15, 0], [0.13, 1.96, -1.15, 0]] as const) {
+      plastic.add(roundBox(w, 0.46, d, 0.055, 4), TRAY_COLOURS[name], [x, 0.23, z]);
+      plastic.add(roundBox(w + (d < w ? 0.12 : 0.14), 0.1, d + (d < w ? 0.14 : 0.12), 0.05, 4), new THREE.Color(TRAY_COLOURS[name]).lerp(new THREE.Color('#ffffff'), 0.25), [x, 0.46, z]);
     }
-    const liquid = mesh(new THREE.PlaneGeometry(2.16, 1.82), new THREE.MeshStandardMaterial({ color: name === 'acqua' ? '#c8ecff' : '#e6d9b0', transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.1, depthWrite: false }), [0, 0.29, 0], FLAT);
+    for (const x of [-0.7, -0.35, 0, 0.35, 0.7]) plastic.add(new THREE.CapsuleGeometry(0.035, 1.5, 4, 8), TRAY_COLOURS[name], [x, 0.1, 0], [Math.PI / 2, 0, 0]);
+    group.add(plastic.build({ roughness: 0.28, rim: 0.35 }));
+    const liquid = mesh(new THREE.PlaneGeometry(2.18, 1.82), new THREE.MeshPhysicalMaterial({ color: name === 'acqua' ? '#c8ecff' : '#f0e2b4', transparent: true, opacity: 0.32, roughness: 0.03, clearcoat: 1, depthWrite: false }), [0, 0.31, 0], FLAT);
     liquid.castShadow = false;
     group.add(liquid);
-    for (const side of [-1, 1]) group.add(mesh(new RoundedBoxGeometry(0.05, 0.03, 0.95, 2, 0.012), matte('#c9a06c'), [0.93 + side * 0.035, 0.46, 0.78], [0.12, side * 0.09, 0]));
+    const tongs = new Kit();
+    for (const side of [-1, 1]) {
+      tongs.add(roundBox(0.08, 0.05, 1.15, 0.025, 3), '#e6b478', [0.93 + side * 0.05, 0.56, 0.72], [0.16, side * 0.11, 0]);
+      tongs.add(new THREE.SphereGeometry(0.062, 14, 10), '#f25c48', [0.93 + side * 0.105, 0.64, 0.18]);
+    }
+    group.add(tongs.build({ roughness: 0.5 }));
     group.position.x = TRAYS[name];
     stage.scene.add(group);
     return [name, group];
   })) as Record<Tray, THREE.Group>;
 
-  // Ingranditore.
-  const metal = matte('#5d6470', { roughness: 0.4, metalness: 0.4 });
+  // Ingranditore smaltato, tondo come un frullatore degli anni Cinquanta.
+  const enamel = matte('#6fd0bd', { roughness: 0.3, rim: 0.45 });
+  const cream = matte('#fff3dc', { roughness: 0.35, rim: 0.3 });
+  const steel = metal('#e8ebf2', 0.24);
+  const brass = metal('#ffc85a', 0.24);
   const enlarger = new THREE.Group();
   enlarger.position.x = ENLARGER_X;
-  enlarger.add(mesh(new RoundedBoxGeometry(2.6, 0.16, 2.6, 3, 0.05), matte('#efe9df'), [0, 0.08, 0]));
-  enlarger.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 5, 20), metal, [0, 2.5, -1]));
-  enlarger.add(mesh(new RoundedBoxGeometry(0.4, 0.4, 0.9, 3, 0.06), metal, [0, 3.4, -0.6]));
-  enlarger.add(mesh(new THREE.CylinderGeometry(0.42, 0.62, 1, 32), metal, [0, 4.05, 0.15]));
-  enlarger.add(mesh(new THREE.SphereGeometry(0.42, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), metal, [0, 4.55, 0.15]));
-  enlarger.add(mesh(new RoundedBoxGeometry(1.5, 0.1, 1.2, 2, 0.03), matte('#2d2536'), [0, 3.5, 0.15]));
-  for (let i = 0; i < 4; i++) enlarger.add(mesh(new THREE.CylinderGeometry(0.46 - i * 0.06, 0.42 - i * 0.06, 0.12, 4), matte(i % 2 ? '#1f1826' : '#372d42'), [0, 3.36 - i * 0.13, 0.15], [0, Math.PI / 4, 0]));
-  enlarger.add(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.26, 24), metal, [0, 2.78, 0.15]));
+  enlarger.add(mesh(roundBox(2.7, 0.18, 2.7, 0.08, 4), cream, [0, 0.09, 0]));
+  enlarger.add(mesh(new THREE.CylinderGeometry(0.11, 0.11, 5.4, 28), steel, [0, 2.7, -1]));
+  enlarger.add(mesh(turned([[0, 0], [0.4, 0], [0.34, 0.2], [0.16, 0.34], [0, 0.34]], 0.08), enamel, [0, 0.17, -1]), mesh(new THREE.SphereGeometry(0.17, 24, 16), brass, [0, 5.42, -1]));
+  enlarger.add(mesh(roundBox(0.5, 0.62, 1.1, 0.2, 6), enamel, [0, 3.42, -0.62]));
+  enlarger.add(mesh(turned([[0, -0.08], [0.24, -0.08], [0.24, 0.08], [0, 0.08]], 0.05), brass, [0.34, 3.42, -0.9], [0, 0, Math.PI / 2]), mesh(new THREE.SphereGeometry(0.09, 18, 12), matte('#f25c48', { roughness: 0.3 }), [0.5, 3.6, -0.9]));
+  enlarger.add(mesh(turned([[0, 3.6], [0.72, 3.6], [0.74, 3.74], [0.62, 3.9], [0.56, 4.3], [0.5, 4.66], [0.36, 4.9], [0.14, 5], [0, 5]], 0.12, 56), enamel, [0, 0, 0.15]));
+  for (const y of [4.12, 4.24, 4.36]) enlarger.add(mesh(new THREE.TorusGeometry(0.578 - (y - 4.12) * 0.13, 0.022, 8, 56), cream, [0, y, 0.15], [Math.PI / 2, 0, 0]));
+  enlarger.add(mesh(roundBox(1.6, 0.12, 1.25, 0.055, 4), matte('#3d2a55', { roughness: 0.45 }), [0, 3.5, 0.15]));
+  for (let i = 0; i < 9; i++) {
+    const size = 0.84 - i * 0.055 - (i % 2) * 0.09;
+    enlarger.add(mesh(roundBox(size, 0.075, size, 0.03, 2), matte('#4a3663', { roughness: 0.7 }), [0, 3.4 - i * 0.055, 0.15]));
+  }
+  enlarger.add(mesh(turned([[0, 2.62], [0.2, 2.62], [0.24, 2.7], [0.24, 2.84], [0.3, 2.86], [0.3, 2.94], [0, 2.94]], 0.03, 40), brass, [0, 0, 0.15]));
   const negativeMaterial = createNegativeMaterial(photo);
   const carrier = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.465), negativeMaterial);
-  carrier.position.set(1.02, 3.57, 0.15);
+  carrier.position.set(1.02, 3.575, 0.15);
   carrier.rotation.set(-Math.PI / 2, 0, 0);
   enlarger.add(carrier);
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 1.06, 2.42, 4, 1, true), new THREE.MeshBasicMaterial({ color: '#fff6dc', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
@@ -85,20 +136,28 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
   stage.scene.add(enlarger);
 
   // Corda con le mollette e il negativo appeso.
-  const rope = new THREE.CatmullRomCurve3([new THREE.Vector3(-3.6, 3.7, -1.9), new THREE.Vector3(2, 3.35, -1.9), new THREE.Vector3(8, 3.7, -1.9)]);
-  stage.scene.add(mesh(new THREE.TubeGeometry(rope, 40, 0.02, 6), matte('#f1e4c8')));
-  const peg = (x: number, y: number) => mesh(new RoundedBoxGeometry(0.07, 0.26, 0.09, 2, 0.02), matte('#d6a468'), [x, y, -1.88]);
-  stage.scene.add(peg(4.2, 3.44), peg(5.4, 3.5));
+  const rope = new THREE.CatmullRomCurve3([new THREE.Vector3(-3.6, 3.75, -1.9), new THREE.Vector3(2, 3.35, -1.9), new THREE.Vector3(8, 3.7, -1.9)]);
+  stage.scene.add(mesh(new THREE.TubeGeometry(rope, 60, 0.03, 8), matte('#f7ead0', { grain: 0.6, grainScale: [30, 60, 60] })));
+  const wood = matte('#e6b06c', { roughness: 0.7 });
+  const peg = (x: number, y: number) => {
+    const group = new THREE.Group();
+    group.add(mesh(roundBox(0.1, 0.36, 0.07, 0.03, 3), wood, [0, 0, 0.045], [0.09, 0, 0]), mesh(roundBox(0.1, 0.36, 0.07, 0.03, 3), wood, [0, 0, -0.045], [-0.09, 0, 0]), mesh(new THREE.TorusGeometry(0.05, 0.016, 8, 16), steel, [0, 0.03, 0], [0, Math.PI / 2, 0]));
+    group.position.set(x, y, -1.88);
+    return group;
+  };
+  stage.scene.add(peg(4.2, 3.46), peg(5.4, 3.52));
   const hanging = new THREE.Group();
   hanging.position.set(-1.6, 3.42, -1.86);
-  const base = mesh(new THREE.PlaneGeometry(0.98, 2.62), matte('#2a2230', { side: THREE.DoubleSide, roughness: 0.3 }), [0, -1.3, -0.006]);
+  const base = mesh(new THREE.PlaneGeometry(0.98, 2.62), matte('#3a2a44', { side: THREE.DoubleSide, roughness: 0.18 }), [0, -1.3, -0.006]);
   hanging.add(base, peg(0, 0).translateZ(1.9));
   for (let i = 0; i < 4; i++) {
     const frame = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.555), negativeMaterial);
     frame.position.set(0, -0.38 - i * 0.62, 0);
     hanging.add(frame);
   }
-  for (let i = 0; i < 16; i++) for (const x of [-0.43, 0.43]) hanging.add(mesh(new THREE.PlaneGeometry(0.06, 0.08), matte('#e9e2d6'), [x, -0.12 - i * 0.16, 0]));
+  const holes = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06, 0.08), matte('#e9e2d6'), 32);
+  for (let i = 0; i < 32; i++) holes.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i % 2 ? 0.43 : -0.43, -0.12 - (i >> 1) * 0.16, 0));
+  hanging.add(holes);
   stage.scene.add(hanging);
 
   // Cose sparse sul tavolo, da riconoscere al buio.
@@ -111,17 +170,48 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
     clutter.add(group);
     return group;
   };
-  const black = matte('#3a3344', { roughness: 0.5 });
-  const lid = new THREE.Group();
-  lid.add(mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.2, 32), matte('#d3121d', { roughness: 0.5 })), mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.24, 24), matte('#d3121d', { roughness: 0.5 }), [0, 0.2, 0]));
   const LID_OPEN: Vec = [1.15, 0.1, 0.5];
-  thing('tank', 0, 0, mesh(new THREE.CylinderGeometry(0.52, 0.48, 1.05, 32, 1, true), matte('#3a3344', { roughness: 0.5, side: THREE.DoubleSide }), [0, 0.525, 0]), mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.1, 32), black, [0, 0.8, 0]), mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.4, 16), matte('#f4f4f0'), [0, 0.95, 0]), lid);
-  thing('tazza', -2.4, 0.5, mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.72, 28), matte('#62bdf3'), [0, 0.36, 0]), mesh(new THREE.TorusGeometry(0.2, 0.06, 12, 24), matte('#62bdf3'), [0.42, 0.38, 0]));
+  const plum = matte('#4a3663', { roughness: 0.4, side: THREE.DoubleSide, rim: 0.4 });
+  const lid = new THREE.Group();
+  lid.add(mesh(turned([[0, -0.1], [0.6, -0.1], [0.6, 0.08], [0.34, 0.12], [0.24, 0.3], [0.2, 0.32], [0, 0.32]], 0.05, 48), matte('#f0402f', { roughness: 0.32 })));
+  const reel = matte('#fbf7ee', { roughness: 0.35 });
+  thing('tank', 0, 0,
+    mesh(turned([[0, 0], [0.48, 0], [0.53, 0.5], [0.53, 1.02], [0.47, 1.02], [0.46, 0.1], [0, 0.1]], 0.05, 48), plum),
+    ...[0.55, 0.86].map((y) => mesh(turned([[0.1, -0.03], [0.44, -0.03], [0.44, 0.03], [0.1, 0.03]], 0.02, 40), reel, [0, y, 0])),
+    mesh(turned([[0, 0.1], [0.12, 0.1], [0.12, 1.16], [0, 1.16]], 0.04, 24), reel), lid);
+  const mug = matte('#55b6f5', { roughness: 0.25, side: THREE.DoubleSide });
+  thing('tazza', -2.4, 0.5,
+    mesh(turned([[0, 0], [0.32, 0], [0.39, 0.3], [0.38, 0.76], [0.33, 0.76], [0.32, 0.1], [0, 0.1]], 0.05, 48), mug),
+    mesh(turned([[0, 0.6], [0.34, 0.6], [0.34, 0.62], [0, 0.62]], 0.005, 32), matte('#6b3a1e', { roughness: 0.1 })),
+    mesh(new THREE.TorusGeometry(0.2, 0.065, 14, 32), mug, [0.43, 0.4, 0]));
+  const bun = new Clay().ball([0, 0.46, 0], [0.6, 0.34, 0.6], '#e39a44', 0.05).slab([0, 0.28, 0], [0.7, 0.03, 0.7], 0.02, '#e39a44', 0.001);
+  for (let i = 0; i < 16; i++) {
+    const [a, r] = [i * 2.4, 0.11 * Math.sqrt(i + 0.6)];
+    bun.ball([Math.cos(a) * r, 0.46 + 0.34 * Math.sqrt(Math.max(0, 1 - (r / 0.6) ** 2)), Math.sin(a) * r], [0.036, 0.022, 0.024], '#fff1cf', 0.004, [0, a, 0]);
+  }
+  const bottomBun = new Clay().ball([0, 0.13, 0], [0.58, 0.14, 0.58], '#dd9440', 0.05);
+  const lettuce = reshape(new THREE.CylinderGeometry(0.68, 0.64, 0.06, 80, 2), (p) => { const r = Math.hypot(p.x, p.z); p.y += Math.sin(Math.atan2(p.z, p.x) * 13) * 0.06 * (r / 0.68) ** 3; });
   thing('panino', 2.6, 0.35,
-    mesh(new THREE.SphereGeometry(0.55, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), matte('#d99a4e'), [0, 0.32, 0]),
-    mesh(new THREE.CylinderGeometry(0.62, 0.6, 0.07, 9), matte('#6cc04a'), [0, 0.28, 0]),
-    mesh(new THREE.CylinderGeometry(0.54, 0.5, 0.2, 28), matte('#d99a4e'), [0, 0.12, 0]));
-  thing('sveglia', -1.2, -0.9, mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.24, 32), matte('#ffc70f'), [0, 0.52, 0], [Math.PI / 2, 0, 0]), mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.02, 32), matte('#ffffff'), [0, 0.52, 0.13], [Math.PI / 2, 0, 0]), mesh(new THREE.BoxGeometry(0.04, 0.26, 0.02), black, [0, 0.62, 0.15]), mesh(new THREE.BoxGeometry(0.2, 0.04, 0.02), black, [0.08, 0.52, 0.15]), mesh(new THREE.SphereGeometry(0.14, 16, 10), matte('#d3121d'), [-0.24, 0.98, 0]), mesh(new THREE.SphereGeometry(0.14, 16, 10), matte('#d3121d'), [0.24, 0.98, 0]));
+    mesh(bun.bake({ cell: 0.032, occlusion: 0.6, reach: 0.14 }), painted({ roughness: 0.5 })),
+    mesh(lettuce, matte('#6fce4c', { side: THREE.DoubleSide }), [0, 0.3, 0]),
+    mesh(roundBox(0.98, 0.05, 0.98, 0.02), matte('#ffd23f', { roughness: 0.4 }), [0, 0.25, 0], [0, 0.5, 0]),
+    mesh(bottomBun.bake({ cell: 0.035, occlusion: 0.4 }), painted({ roughness: 0.55 })));
+  // La sveglia sta dormendo.
+  const clockFace = new THREE.Group();
+  clockFace.position.set(0, 0.62, 0);
+  const caseShape = turned([[0, -0.15], [0.44, -0.15], [0.5, 0], [0.47, 0.16], [0.4, 0.17], [0.39, 0.1], [0, 0.1]], 0.06, 56);
+  caseShape.rotateX(Math.PI / 2);
+  const yellow = matte('#ffce2e', { roughness: 0.25, rim: 0.4 });
+  const pupil = matte('#2c1a3a', { rim: 0 });
+  clockFace.add(mesh(caseShape, yellow), mesh(new THREE.CircleGeometry(0.4, 48), matte('#fffaf0', { rim: 0 }), [0, 0, 0.105]));
+  for (let i = 0; i < 12; i++) clockFace.add(mesh(new THREE.SphereGeometry(i % 3 ? 0.013 : 0.024, 10, 8), pupil, [Math.sin((i / 12) * 6.283) * 0.34, Math.cos((i / 12) * 6.283) * 0.34, 0.11]));
+  for (const side of [-1, 1]) {
+    clockFace.add(mesh(new THREE.TorusGeometry(0.07, 0.014, 8, 18, Math.PI), pupil, [side * 0.14, 0.06, 0.12], [0, 0, Math.PI]));
+    clockFace.add(mesh(new THREE.SphereGeometry(0.17, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), matte('#f0402f', { roughness: 0.25 }), [side * 0.27, 0.45, 0], [0, 0, -side * 0.5]));
+    clockFace.add(mesh(new THREE.CapsuleGeometry(0.045, 0.16, 6, 12), yellow, [side * 0.3, -0.48, 0], [0, 0, side * 0.5]));
+  }
+  clockFace.add(mesh(new THREE.TorusGeometry(0.045, 0.013, 8, 18), pupil, [0, -0.1, 0.12]), mesh(new THREE.CapsuleGeometry(0.03, 0.1, 6, 12), yellow, [0, 0.58, 0]));
+  thing('sveglia', -1.2, -0.9, clockFace);
   stage.scene.add(clutter);
 
   // Il foglio.
@@ -142,15 +232,14 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
 
   const setRoom = (next: Room) => {
     room = next;
-    fingers.intensity = next === 'buio' ? 5 : 0;
+    fingers.intensity = next === 'buio' ? 7 : 0;
+    if (next !== 'buio') stage.scene.environment = skies[next];
   };
   const TARGETS: Record<Room, { ambient: number; lamp: number; safe: number; paper: THREE.Color; wall: string }> = {
     buio: { ambient: 0, lamp: 0, safe: 0, paper: new THREE.Color(0, 0, 0), wall: '#000000' },
-    rossa: { ambient: 0.75, lamp: 0, safe: 19, paper: new THREE.Color(0.95, 0.2, 0.15), wall: '#3a0508' },
-    bianca: { ambient: 1.9, lamp: 1.9, safe: 0, paper: new THREE.Color(1, 1, 1), wall: '#e9e2d6' },
+    rossa: { ambient: 0.5, lamp: 0, safe: 1, paper: new THREE.Color(1, 0.21, 0.14), wall: '#3a0508' },
+    bianca: { ambient: 0.8, lamp: 2.4, safe: 0, paper: new THREE.Color(1, 1, 1), wall: '#e9e2d6' },
   };
-  const redTint = new THREE.Color('#ff4a38');
-  const whiteTint = new THREE.Color('#ffffff');
 
   let projecting = 0;
   let readout: { set: (text: string) => void } | undefined;
@@ -161,12 +250,13 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
     levels.lamp = lerp(levels.lamp, target.lamp, ease);
     levels.safe = lerp(levels.safe, target.safe, ease);
     levels.paper.lerp(target.paper, ease);
-    ambient.intensity = levels.ambient;
-    ambient.color.lerp(room === 'bianca' ? whiteTint : redTint, ease);
-    ambient.groundColor.copy(ambient.color);
+    stage.scene.environmentIntensity = levels.ambient;
+    houseLights.value.copy(levels.paper);
     lamp.intensity = levels.lamp;
-    safelight.intensity = levels.safe;
-    bulb.emissiveIntensity = levels.safe / 8;
+    safelight.intensity = levels.safe * 34;
+    halo.intensity = levels.safe * 3.4;
+    bulb.emissiveIntensity = levels.safe * 3.2;
+    clockFace.scale.setScalar(1 + Math.sin(time * 2.4) * 0.012);
     (stage.scene.background as THREE.Color).lerp(new THREE.Color(target.wall), ease);
 
     projecting = lerp(projecting, state.lampOn ? 1 : 0, 1 - Math.exp(-dt * 18));
@@ -239,7 +329,7 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
     say('Trovata! Pellicola dentro, coperchio su…');
     const { visit } = state;
     await stage.wait(0.7);
-    lid.position.set(0, 1.12, 0);
+    lid.position.set(0, 1.1, 0);
     sound.shutter();
     await stage.wait(0.8);
     if (visit !== state.visit) return;
@@ -257,13 +347,13 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
     say('Dopo i bagni nella tank, ecco il negativo: il chiaro è scuro e lo scuro è chiaro.', 'wow');
     controls.button('Rifallo al buio', () => api.enter('buio'), 'light');
   };
-  const table = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.6);
+  const tableTop = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.6);
   stage.canvas.addEventListener('pointermove', (event) => {
     if (step !== 'buio' || room !== 'buio') return;
     const rect = stage.canvas.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1), stage.camera);
-    const point = ray.ray.intersectPlane(table, new THREE.Vector3());
+    const point = ray.ray.intersectPlane(tableTop, new THREE.Vector3());
     if (point) fingers.position.set(point.x, 1.25, point.z + 0.5);
   });
   stage.onTap((event) => {

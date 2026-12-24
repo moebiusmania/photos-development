@@ -39,7 +39,7 @@ const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string
 
     <section class="quiz" aria-labelledby="quiz">
       <div class="quiz-head">
-        <h2 id="quiz">Il quiz di Lumi</h2>
+        <h2 id="quiz">Il quiz di Fotino</h2>
         <p>{QUIZ.length} domande. Con {PASS} risposte giuste il diploma è tuo.</p>
       </div>
       <form class="quiz-card" data-quiz>
@@ -187,7 +187,7 @@ const photos: { kind: PhotoKind; lesson: LessonSlug; step: number; title: string
     count.textContent = '';
     next.textContent = 'Rifai il quiz';
     const comment = document.createElement('p');
-    comment.textContent = passed ? 'Sei ufficialmente un Acchiappaluce! Il diploma ti aspetta qui sotto.' : `Te ne servono ${pass}. Ripassa le lezioni e riprova: Lumi fa il tifo per te.`;
+    comment.textContent = passed ? 'Sei ufficialmente un Acchiappaluce! Il diploma ti aspetta qui sotto.' : `Te ne servono ${pass}. Ripassa le lezioni e riprova: Fotino fa il tifo per te.`;
     answers.replaceChildren(comment);
     if (passed) {
       const link = document.createElement('a');
