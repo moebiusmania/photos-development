@@ -1,0 +1,1 @@
+import{t as e}from"./frames.xJ3nVbe4.js";e(),window.addEventListener(`pageshow`,e=>{e.persisted&&location.reload()});

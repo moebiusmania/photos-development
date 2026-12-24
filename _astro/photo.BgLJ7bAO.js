@@ -1,0 +1,1 @@
+import{t}from"./progress.1MyVggjz.js";import{J as e}from"./stage.B7Cdot2F.js";var n={src:`/photos-development/_astro/porticciolo.BOScrtMN.jpg`,width:720,height:540,format:`jpg`};function r(){return t().photo(`scatto`)??n.src}function i(t=r()){let n=new e().load(t);return n.colorSpace=``,n}export{i as t};

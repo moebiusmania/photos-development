@@ -1,0 +1,1 @@
+import{n,r,t}from"./audio.hUfnVC1s.js";var e=document.querySelector(`[data-sound]`),i=()=>e?.setAttribute(`aria-pressed`,String(!t()));e?.addEventListener(`click`,()=>{n(!t()),i(),r.pop()}),i();
