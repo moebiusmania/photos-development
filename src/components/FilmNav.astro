@@ -1,0 +1,52 @@
+---
+/** Il menu è un pezzo di pellicola: un fotogramma per lezione. */
+import { LESSONS, lessonNumber, type LessonSlug } from '../data/lessons';
+import { url } from '../lib/url';
+import Frame from './Frame.astro';
+import Lumi from './Lumi.astro';
+import SoundToggle from './SoundToggle.astro';
+interface Props { current: LessonSlug | 'album' }
+const { current } = Astro.props;
+---
+<header class="film nav on-dark">
+  <a class="brand" href={url()}><Lumi /><span>Acchiappaluce</span></a>
+  <nav aria-label="Lezioni">
+    <ol>
+      {LESSONS.map((lesson) => (
+        <li>
+          <a href={url(`lezioni/${lesson.slug}/`)} aria-current={lesson.slug === current ? 'page' : undefined} title={lesson.title}>
+            <Frame name={lesson.slug} tasks={lesson.steps.length} />
+            <span class="visually-hidden">Lezione {lessonNumber(lesson.slug)}: {lesson.title}</span>
+          </a>
+        </li>
+      ))}
+      <li>
+        <a href={url('album/')} aria-current={current === 'album' ? 'page' : undefined} title="Album e diploma">
+          <Frame name="album" tasks={1} />
+          <span class="visually-hidden">Album e diploma</span>
+        </a>
+      </li>
+    </ol>
+  </nav>
+  <SoundToggle />
+</header>
+
+<script>
+  // Sul telefono la striscia scorre: porta al centro il fotogramma della lezione aperta.
+  const strip = document.querySelector<HTMLElement>('header.nav nav');
+  const current = strip?.querySelector<HTMLElement>('[aria-current]');
+  if (strip && current) strip.scrollLeft += current.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - current.offsetWidth) / 2;
+</script>
+
+<style>
+  .nav { display: flex; align-items: center; gap: clamp(0.75rem, 2vw, 2rem); padding-inline: clamp(0.75rem, 2vw, 1.5rem); height: 5.25rem; color: #fff; }
+  .brand { display: flex; align-items: center; gap: 0.5rem; font: 400 1.15rem/1 var(--display); text-decoration: none; }
+  .brand :global(.lumi) { width: 2.3rem; height: 2.3rem; }
+  /* relative: le etichette nascoste restano dentro la striscia e non allargano la pagina */
+  nav { position: relative; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  ol { display: flex; gap: 0.4rem; justify-content: safe center; padding: 0.35rem; width: max-content; min-width: 100%; }
+  a[title] { display: block; width: 3.6rem; border-radius: 5px; opacity: 0.8; }
+  a[title]:hover { opacity: 1; }
+  a[aria-current] { opacity: 1; outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: none; }
+  @media (max-width: 46rem) { .brand span { display: none; } a[title] { width: 3.1rem; } ol { gap: 0.55rem; } }
+</style>

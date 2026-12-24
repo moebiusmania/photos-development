@@ -1,0 +1,23 @@
+---
+/**
+ * Un fotogramma: parte come negativo e si «sviluppa» man mano che le prove riescono.
+ * `--dev` va da 0 a 1 e viene impostato da `src/lib/frames.ts`.
+ */
+import type { LessonSlug } from '../data/lessons';
+import Picture from './Picture.astro';
+interface Props { name: LessonSlug | 'album'; tasks: number }
+const { name, tasks } = Astro.props;
+---
+<span class="frame" data-frame={name} data-tasks={tasks}>
+  <span class="negative"><Picture name={name} /></span>
+  <span class="positive"><Picture name={name} /></span>
+</span>
+
+<style>
+  .frame { display: block; position: relative; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 3px; }
+  .frame :global(svg) { width: 100%; height: 100%; }
+  .negative { position: absolute; inset: 0; }
+  .negative :global(svg) { filter: invert(1); }
+  .negative::after { content: ''; position: absolute; inset: 0; background: #ff9d52; mix-blend-mode: multiply; }
+  .positive { position: absolute; inset: 0; opacity: var(--dev, 0); transition: opacity 1.6s ease-out; }
+</style>

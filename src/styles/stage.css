@@ -1,0 +1,108 @@
+/* Elementi creati dalle scene 3D: etichette, fumetto e plancia dei comandi. */
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.stage.can-draw canvas { cursor: crosshair; }
+
+.loading, .broken { position: absolute; inset: 0; display: grid; place-items: center; padding: 2rem; color: var(--ink); text-align: center; }
+.broken { display: none; max-width: 34rem; margin: auto; }
+.is-ready .loading, .is-broken .loading { display: none; }
+.is-broken .broken { display: grid; }
+
+.labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.label {
+  position: absolute; left: 0; top: 0; padding: 0.2rem 0.6rem 0.25rem; border-radius: 0.35rem;
+  background: var(--ink); color: #fff; font-size: 0.95rem; font-weight: 700; line-height: 1.25;
+  white-space: nowrap; will-change: transform;
+}
+
+.bubble {
+  position: absolute; z-index: 3; left: 1rem; top: 1rem; display: flex; align-items: center; gap: 0.75rem;
+  max-width: min(27rem, calc(100% - 2rem)); padding: 0.6rem 1.1rem 0.65rem 0.6rem;
+  background: #fff; color: var(--ink); border-radius: 2.2rem 2.2rem 2.2rem 0.5rem; line-height: 1.35;
+  box-shadow: 0 4px 0 rgb(43 18 56 / 0.28); pointer-events: none;
+}
+.bubble .lumi { width: 3.1rem; height: 3.1rem; flex: none; }
+.bubble.is-talking { animation: bubble-in 260ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes bubble-in { from { transform: scale(0.9); opacity: 0; } }
+
+.flash { position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; pointer-events: none; }
+
+.controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem 2rem;
+  min-height: 7.25rem; padding: 0.9rem 1.25rem 1.1rem; background: var(--ink); color: #fff;
+}
+.control { min-width: 0; }
+.control-name { display: block; font-weight: 700; margin-bottom: 0.3rem; line-height: 1.25; }
+
+.slider { flex: 0 1 23rem; min-width: 14rem; }
+.slider input {
+  --fill: 50%;
+  appearance: none; width: 100%; height: 2.5rem; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y;
+}
+.slider input::-webkit-slider-runnable-track {
+  height: 0.75rem; border-radius: 1rem;
+  background: linear-gradient(90deg, var(--tint) var(--fill), rgb(255 255 255 / 0.28) var(--fill));
+}
+.slider input::-moz-range-track { height: 0.75rem; border-radius: 1rem; background: rgb(255 255 255 / 0.28); }
+.slider input::-moz-range-progress { height: 0.75rem; border-radius: 1rem; background: var(--tint); }
+.slider input::-webkit-slider-thumb {
+  appearance: none; width: 2.1rem; height: 2.1rem; margin-top: -0.68rem; border-radius: 50%;
+  border: 0.34rem solid #fff; background: var(--ink); box-shadow: 0 2px 0 rgb(0 0 0 / 0.4);
+}
+.slider input::-moz-range-thumb { width: 1.45rem; height: 1.45rem; border-radius: 50%; border: 0.34rem solid #fff; background: var(--ink); }
+.slider input:focus-visible { outline: none; box-shadow: none; }
+.slider input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--tint); outline-offset: 3px; }
+.slider input:focus-visible::-moz-range-thumb { outline: 3px solid var(--tint); outline-offset: 3px; }
+.slider input:disabled { opacity: 0.4; cursor: not-allowed; }
+.ends { display: flex; justify-content: space-between; font-size: 0.95rem; line-height: 1.2; }
+
+.options { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.option {
+  display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0.3rem 0.8rem;
+  border: 2px solid rgb(255 255 255 / 0.55); border-radius: 0.5rem; line-height: 1.15; cursor: pointer; font-weight: 700;
+}
+.option small { font-size: 0.85rem; font-weight: 400; }
+.option:hover { background: rgb(255 255 255 / 0.16); }
+input:checked + .option { background: #fff; color: var(--ink); border-color: #fff; }
+input:focus-visible + .option { outline: 3px solid #fff; outline-offset: 3px; }
+.option.is-found::after { content: '✓'; position: absolute; }
+.option.is-found { position: relative; padding-right: 1.9rem; }
+.option.is-found::after { right: 0.6rem; }
+.option.is-wrong { text-decoration: line-through; opacity: 0.6; }
+.option.is-right, input:checked + .option.is-right { background: var(--ok); border-color: #fff; color: #fff; }
+
+.readout { text-align: center; }
+.readout output { display: block; min-width: 6.5rem; font: 400 1.6rem/1.2 var(--display); }
+
+.controls .swatch { width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid #fff; }
+
+@media (max-width: 60rem) {
+  .controls { gap: 0.75rem 1.25rem; padding-inline: 1rem; }
+  .slider { flex: 1 1 100%; }
+  .bubble { left: 0.6rem; top: 0.6rem; font-size: 1rem; }
+  .bubble .lumi { width: 2.5rem; height: 2.5rem; }
+}
+
+/* Lezione 3: il mirino. */
+.viewfinder {
+  position: absolute; z-index: 1; inset: 0; margin: auto; height: 88%; max-width: 94%; aspect-ratio: 4 / 3;
+  border-radius: 0.6rem; box-shadow: 0 0 0 100vmax var(--ink); overflow: visible; pointer-events: none;
+}
+.focus-ring { display: none; position: absolute; width: 4.5rem; height: 4.5rem; translate: -50% -50%; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgb(43 18 56 / 0.5), inset 0 0 0 2px rgb(43 18 56 / 0.5); }
+.has-focus .focus-ring { display: block; }
+.curtain { position: absolute; inset: 0; border-radius: inherit; background: #000; opacity: 0; }
+.is-dim .curtain { opacity: 0.6; }
+.is-shut .curtain { opacity: 1; }
+.meter { position: absolute; left: 50%; bottom: 0.8rem; translate: -50% 0; display: flex; align-items: center; gap: 0.6rem; padding: 0.25rem 0.9rem; border-radius: 0.4rem; background: var(--ink); color: #fff; }
+.meter span { position: relative; width: 11rem; height: 1.6rem; background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.5) 0 2px, transparent 2px 11.5%) center / 100% 45% no-repeat; }
+.meter span::before { content: ''; position: absolute; left: 38%; right: 38%; inset-block: 0; border-inline: 2px solid #fff; }
+.meter span i { position: absolute; top: 0; bottom: 0; width: 5px; translate: -50% 0; border-radius: 3px; background: #ff5d50; transition: left 240ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+.meter.is-right span i { background: #6be6a6; }
+.print { position: absolute; z-index: 2; inset: 0; margin: auto; width: fit-content; height: fit-content; rotate: -1.5deg; animation: drop-in 420ms cubic-bezier(0.2, 1.2, 0.4, 1); }
+.print img { aspect-ratio: 4 / 3; width: auto; height: min(24rem, calc(100cqh - 11rem)); }
+.print figcaption { min-height: 0; padding-block: 0.6rem 0.8rem; }
+@keyframes drop-in { from { transform: translateY(-14%) rotate(-5deg); opacity: 0; } }
+
+/* Lezione 1: lo schermo della scatola in primo piano. */
+.inset { position: absolute; right: 1rem; bottom: 1rem; width: clamp(7rem, 24cqw, 14rem); aspect-ratio: 1; border-radius: 0.35rem; box-shadow: 0 0 0 0.45rem #c99561, 0 0.6rem 1.4rem 0.3rem rgb(43 18 56 / 0.35); pointer-events: none; }
+.inset span { position: absolute; left: -0.45rem; right: -0.45rem; bottom: calc(100% + 0.45rem); padding: 0.25rem 0.6rem; background: #c99561; border-radius: 0.35rem 0.35rem 0 0; font-weight: 700; font-size: 0.95rem; line-height: 1.2; }

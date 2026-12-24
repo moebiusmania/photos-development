@@ -1,0 +1,32 @@
+---
+/** Lumi, il raggio di luce che accompagna le lezioni. */
+interface Props { class?: string }
+const { class: className } = Astro.props;
+---
+<svg class:list={['lumi', className]} viewBox="-50 -50 100 100" aria-hidden="true" focusable="false">
+  <path
+    class="lumi-rays"
+    d="M0-47 9.5-32.6 23.5-40.7 25.1-24.4 40.7-23.5 32.6-9.5 47 0 32.6 9.5 40.7 23.5 25.1 24.4 23.5 40.7 9.5 32.6 0 47-9.5 32.6-23.5 40.7-25.1 24.4-40.7 23.5-32.6 9.5-47 0-32.6-9.5-40.7-23.5-25.1-24.4-23.5-40.7-9.5-32.6Z"
+    fill="#ffc70f" stroke="#2b1238" stroke-width="4" stroke-linejoin="round"></path>
+  <circle r="25" fill="#fff3bf"></circle>
+  <g class="lumi-eyes" fill="#2b1238">
+    <ellipse cx="-9" cy="-4" rx="4" ry="5.6"></ellipse>
+    <ellipse cx="9" cy="-4" rx="4" ry="5.6"></ellipse>
+    <circle cx="-7.6" cy="-6" r="1.5" fill="#fff"></circle>
+    <circle cx="10.4" cy="-6" r="1.5" fill="#fff"></circle>
+  </g>
+  <path class="lumi-smile" d="M-8 7.5C-4 14 4 14 8 7.5" fill="none" stroke="#2b1238" stroke-width="3.4" stroke-linecap="round"></path>
+  <ellipse class="lumi-wow" cy="10.5" rx="4.4" ry="5.6" fill="#2b1238"></ellipse>
+</svg>
+
+<style is:global>
+  .lumi { overflow: visible; }
+  .lumi-rays { transform-origin: center; transform-box: view-box; }
+  .lumi-wow { display: none; }
+  .is-wow .lumi-wow { display: block; }
+  .is-wow .lumi-smile { display: none; }
+  .is-talking .lumi-rays { animation: lumi-turn 700ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+  .lumi-eyes { animation: lumi-blink 5s infinite; }
+  @keyframes lumi-turn { from { transform: rotate(-45deg) scale(0.85); } }
+  @keyframes lumi-blink { 0%, 96%, 100% { transform: none; } 98% { transform: translateY(-4px) scaleY(0.1); } }
+</style>
