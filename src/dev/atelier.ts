@@ -34,12 +34,16 @@ const POSES: Record<string, () => Promise<{ build: () => THREE.Object3D; eye: [n
   faro: async () => { const { createLighthouse } = await import('../models/village'); return { build: createLighthouse, eye: [2, 2, 5], target: [0, 1.1, 0] }; },
 };
 
+const { ISLES } = await import('../models/archipelago');
+if (model in ISLES) POSES[model] = async () => ({ build: () => { const isle = ISLES[model as keyof typeof ISLES](); isle.update(1, 0.016); return isle.group; }, eye: query.has('vicino') ? [-1.9, 3.3, 10.2] : [-2.4, 4.2, 13], target: [0, 1.45, 0] });
+
 if (POSES[model]) {
   const { Stage } = await import('../lib/stage');
   const { build, eye, target } = await POSES[model]();
   const stage = new Stage(host, { aspect: 1, fov: 30 });
-  stage.atmosphere({ sky: { top: '#cfe6ff', middle: '#fff0dc', bottom: '#e0b890' }, ambient: 0.75, key: { from: [-4, 7, 5], power: 2.6, reach: 4 }, back: { from: [4, 3, -5], power: 2 } });
-  stage.backdrop(query.get('sfondo') ?? '#8fc7ea');
+  stage.atmosphere({ sky: { top: '#cfe6ff', middle: '#fff0dc', bottom: '#e0b890' }, ambient: 0.75, key: { from: [-4, 7, 5], power: 2.6, reach: model in ISLES ? 7 : 4 }, back: { from: [4, 3, -5], power: 2 } });
+  stage.backdrop(query.get('sfondo') ?? '#8fc7ea', model in ISLES ? { y: -1.6, radius: 30, height: 30 } : {});
+  if (model in ISLES) Object.assign(stage.look.grade, { exposure: 1, saturation: 1.12, contrast: 1.08, bloom: 0.25, threshold: 1.35 });
   stage.scene.add(build());
   void stage.fly(eye, target, 0);
   void stage.wait(0.6).then(() => { document.body.dataset.pronto = '1'; });

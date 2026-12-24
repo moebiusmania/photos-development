@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sound } from '../lib/audio';
 import type { SceneFactory } from '../lib/lesson';
 import { metal, soft } from '../engine/materials';
+import { filmTexture } from '../models/film';
 import { reshape, roundBox, turned } from '../models/kit';
 import { createSky } from '../models/village';
 import { Stage, clamp01, lerp, matte, mesh, smooth } from '../lib/stage';
@@ -96,20 +97,7 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   stage.scene.add(paper);
 
   // La striscia di pellicola vista da lontano, per il tuffo iniziale.
-  const strip = document.createElement('canvas');
-  strip.width = 1024;
-  strip.height = 256;
-  const paint = strip.getContext('2d')!;
-  paint.fillStyle = '#8a6cc9';
-  paint.fillRect(0, 0, 1024, 256);
-  paint.fillStyle = '#b79be8';
-  for (let x = 4; x < 1024; x += 256) paint.fillRect(x + 4, 44, 240, 168);
-  paint.globalCompositeOperation = 'destination-out';
-  for (let x = 10; x < 1024; x += 32) for (const y of [12, 226]) { paint.beginPath(); paint.roundRect(x, y, 16, 18, 4); paint.fill(); }
-  const stripTexture = new THREE.CanvasTexture(strip);
-  stripTexture.colorSpace = THREE.SRGBColorSpace;
-  stripTexture.wrapS = THREE.RepeatWrapping;
-  stripTexture.repeat.x = 2;
+  const stripTexture = filmTexture(2);
   const stripMaterial = new THREE.MeshStandardMaterial({ map: stripTexture, transparent: true, alphaTest: 0.05, roughness: 0.3, side: THREE.DoubleSide });
   // Al centro è piatta, ai lati si arriccia; a sinistra rientra nel suo rullino.
   const ribbon = mesh(reshape(new THREE.PlaneGeometry(78, 9.75, 160, 1), (p) => {

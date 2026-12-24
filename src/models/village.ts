@@ -193,7 +193,7 @@ function createBoat(color: string) {
 }
 
 /** Girandola di carta: il perno guarda verso +z. */
-function createPinwheel() {
+export function createPinwheel() {
   const group = new THREE.Group();
   const wheel = new THREE.Group();
   const blade = new THREE.Shape();
@@ -277,7 +277,7 @@ export function createTrees(spots: [number, number, number, number][]) {
 }
 
 /** Il mare: onde piccole disegnate nelle normali, e una schiuma leggera. */
-export function createSea(color = '#1fa7bf', width = 160, depth = 80) {
+export function createSea(color = '#1fa7bf', width = 160, depth = 80, waves = 1) {
   const material = new THREE.MeshStandardMaterial({ color, roughness: 0.22, metalness: 0 });
   const clock = { value: 0 };
   material.onBeforeCompile = (shader) => {
@@ -286,17 +286,18 @@ export function createSea(color = '#1fa7bf', width = 160, depth = 80) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vSea; uniform float clock;
-        float swell(vec2 p){ return sin(p.x * 1.3 + p.y * 2.2 + clock * 1.1) + sin(p.x * -1.9 + p.y * 3.1 - clock * 0.8) + 0.6 * sin(p.x * 3.7 + p.y * 5.0 + clock * 1.7 + sin(p.x)) + 0.5 * sin(p.x * 0.31 - p.y * 0.23 + clock * 0.3); }`)
+        float swell(vec2 p){ p *= ${waves.toFixed(3)}; return sin(p.x * 1.3 + p.y * 2.2 + clock * 1.1) + sin(p.x * -1.9 + p.y * 3.1 - clock * 0.8) + 0.6 * sin(p.x * 3.7 + p.y * 5.0 + clock * 1.7 + sin(p.x)) + 0.5 * sin(p.x * 0.31 - p.y * 0.23 + clock * 0.3); }`)
       .replace('#include <normal_fragment_maps>', `
-        vec2 e = vec2(0.05, 0.0); float here = swell(vSea);
-        vec3 tilt = vec3(here - swell(vSea + e.xy), 0.0, swell(vSea + e.yx) - here) * 0.75;
+        vec2 e = vec2(${(0.05 / waves).toFixed(3)}, 0.0); float here = swell(vSea);
+        vec3 tilt = vec3(here - swell(vSea + e.xy), 0.0, swell(vSea + e.yx) - here) * 0.75 * smoothstep(75.0, 14.0, length(vViewPosition));
         normal = normalize(normal + (viewMatrix * vec4(tilt, 0.0)).xyz);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float crest = swell(vSea);
-        diffuseColor.rgb = mix(diffuseColor.rgb * 0.88, diffuseColor.rgb * 1.12 + vec3(0.02, 0.06, 0.05), smoothstep(-1.4, 1.8, crest));
+        diffuseColor.rgb = mix(diffuseColor.rgb * 0.88, diffuseColor.rgb * 1.12 + vec3(0.02, 0.06, 0.05), mix(0.5, smoothstep(-1.4, 1.8, crest), smoothstep(90.0, 20.0, length(vViewPosition))));
         float near = smoothstep(40.0, 8.0, length(vViewPosition));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 1.0, 0.98), 0.4 * near * smoothstep(2.2, 2.6, crest));`);
   };
+  material.customProgramCacheKey = () => `mare ${waves}`;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
   sea.rotation.x = -Math.PI / 2;
   sea.receiveShadow = true;

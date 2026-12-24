@@ -32,9 +32,15 @@ export function createInstantCamera() {
   ring.rotateX(Math.PI / 2);
   eye.add(mesh(ring, soft('#fff3e0', { roughness: 0.35, rim: 0.3 })));
   const iris = new THREE.Mesh(new THREE.CircleGeometry(0.61, 64), new THREE.ShaderMaterial({
-    uniforms: { gaze: { value: new THREE.Vector2() }, open: { value: 0.5 } },
-    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy / 0.61; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 vP; uniform vec2 gaze; uniform float open;
+    fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), gaze: { value: new THREE.Vector2() }, open: { value: 0.5 } },
+    vertexShader: `varying vec2 vP;
+      #include <fog_pars_vertex>
+      void main(){ vP = position.xy / 0.61; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `#include <fog_pars_fragment>
+      varying vec2 vP; uniform vec2 gaze; uniform float open;
       void main(){
         vec2 p = vP - gaze * 0.2; float r = length(p); float a = atan(p.y, p.x); float aa = fwidth(r) + 0.002;
         vec3 c = mix(vec3(0.02, 0.09, 0.3), vec3(0.1, 0.55, 0.95), smoothstep(0.7, -0.75, vP.y + vP.x * 0.3));
@@ -45,6 +51,7 @@ export function createInstantCamera() {
         c = mix(c, vec3(0.01, 0.005, 0.03), smoothstep(aa, -aa, hole - mix(0.2, 0.7, open)));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
+        #include <fog_fragment>
       }`,
   }));
   iris.position.z = 0.13;

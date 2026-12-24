@@ -94,14 +94,14 @@ const scene: SceneFactory = ({ host, controls, complete, say }) => {
   const drawPlate = () => {
     ink.clearRect(0, 0, 256, 72);
     ink.fillStyle = '#2b1238';
-    ink.font = '54px "Bagel Fat One", sans-serif';
+    ink.font = '54px "Cherry Bomb One", sans-serif';
     ink.textAlign = 'center';
     ink.fillText('FOTINO', 128, 50);
     plateTexture.needsUpdate = true;
   };
   const plateTexture = new THREE.CanvasTexture(plate);
   plateTexture.colorSpace = THREE.SRGBColorSpace;
-  void document.fonts.load('54px "Bagel Fat One"').then(drawPlate, drawPlate);
+  void document.fonts.load('54px "Cherry Bomb One"').then(drawPlate, drawPlate);
   const plateMaterial = shellMaterial(new THREE.MeshStandardMaterial({ map: plateTexture, transparent: true, roughness: 0.6 }));
   const name = mesh(new THREE.PlaneGeometry(1.02, 0.29), plateMaterial, [0, 1.77, 0.655], [0.283, 0, 0]);
   name.castShadow = false;

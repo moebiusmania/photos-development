@@ -238,7 +238,7 @@ const scene: SceneFactory = ({ host, controls, complete, isDone, say }) => {
   const TARGETS: Record<Room, { ambient: number; lamp: number; safe: number; paper: THREE.Color; wall: string }> = {
     buio: { ambient: 0, lamp: 0, safe: 0, paper: new THREE.Color(0, 0, 0), wall: '#000000' },
     rossa: { ambient: 0.5, lamp: 0, safe: 1, paper: new THREE.Color(1, 0.21, 0.14), wall: '#3a0508' },
-    bianca: { ambient: 0.8, lamp: 2.4, safe: 0, paper: new THREE.Color(1, 1, 1), wall: '#e9e2d6' },
+    bianca: { ambient: 0.5, lamp: 1.35, safe: 0, paper: new THREE.Color(1, 1, 1), wall: '#e9e2d6' },
   };
 
   let projecting = 0;

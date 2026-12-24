@@ -42,6 +42,9 @@ export class Stage {
   /** Sostituibile da chi deve disegnare in più passaggi. */
   render = () => this.look.render(this.scene, this.camera);
 
+  /** Ferma il disegno sullo schermo: mentre si espone una foto il lavoro è già abbastanza. */
+  paused = false;
+
   private readonly host: HTMLElement;
   private readonly labelLayer = document.createElement('div');
   private readonly labels: Label[] = [];
@@ -127,6 +130,16 @@ export class Stage {
     });
   }
 
+  /** Mette la telecamera qui, subito. `shift` sposta l'immagine, in frazioni dello schermo. */
+  aim(eye: THREE.Vector3, target: THREE.Vector3, shift?: THREE.Vector2) {
+    this.flight++;
+    this.eye.copy(eye);
+    this.target.copy(target);
+    if (!shift) return;
+    const { clientWidth: width, clientHeight: height } = this.host;
+    this.camera.setViewOffset(width, height, -shift.x * width, shift.y * height, width, height);
+  }
+
   /** Etichetta HTML agganciata a un punto della scena. */
   label(text: string, anchor: THREE.Object3D | THREE.Vector3, offset: Vec = [0, 0, 0]) {
     const element = document.createElement('span');
@@ -210,13 +223,13 @@ export class Stage {
 
   private tick(now: number) {
     const dt = this.last ? Math.min((now - this.last) / 1000, 0.1) : 1 / 60;
-    this.look.measure(this.last ? (now - this.last) / 1000 : 1 / 60);
+    if (!this.paused) this.look.measure(this.last ? (now - this.last) / 1000 : 1 / 60);
     this.last = now;
     this.time += dt;
     for (const step of [...this.tweens]) step(dt);
     for (const callback of this.frameCallbacks) callback(dt, this.time);
     this.placeCamera(dt);
-    this.render();
+    if (!this.paused) this.render();
     this.placeLabels();
   }
 

@@ -1,0 +1,8 @@
+---
+/** Ritratti di Fotino, il raggio di luce che accompagna le lezioni. Fatti sul tavolo di posa (`/atelier/`). */
+import { Image } from 'astro:assets';
+interface Props { pose: 'viso' | 'ciao' | 'evviva' | 'ooh'; width: number; class?: string }
+const { pose, width, class: className } = Astro.props;
+const poses = import.meta.glob<{ default: ImageMetadata }>('../assets/fotino/*.webp', { eager: true });
+---
+<Image class:list={['fotino', className]} src={poses[`../assets/fotino/${pose}.webp`]!.default} width={width} densities={[1, 2]} alt="" />

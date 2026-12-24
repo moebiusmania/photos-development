@@ -4,9 +4,15 @@ import { Clay } from '../engine/sculpt';
 
 /** Occhi da gatto: verdi, lucidi, con la pupilla allungata. */
 const eyeMaterial = () => new THREE.ShaderMaterial({
-  uniforms: { gaze: { value: new THREE.Vector2(0, 0) }, open: { value: 1 } },
-  vertexShader: 'varying vec3 vBall; varying vec3 vN; void main(){ vBall = position; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform vec2 gaze; uniform float open; varying vec3 vBall; varying vec3 vN;
+  fog: true,
+  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), gaze: { value: new THREE.Vector2(0, 0) }, open: { value: 1 } },
+  vertexShader: `varying vec3 vBall; varying vec3 vN;
+    #include <fog_pars_vertex>
+    void main(){ vBall = position; vN = normalize(normalMatrix * normal); vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+    }`,
+  fragmentShader: `#include <fog_pars_fragment>
+    uniform vec2 gaze; uniform float open; varying vec3 vBall; varying vec3 vN;
     void main(){
       vec2 p = normalize(vBall).xy - gaze * 0.25; float r = length(p); float aa = fwidth(r) + 0.004;
       vec3 c = mix(vec3(0.42, 0.62, 0.06), vec3(0.86, 0.86, 0.14), smoothstep(0.5, -0.6, p.y));
@@ -17,11 +23,12 @@ const eyeMaterial = () => new THREE.ShaderMaterial({
       c = mix(c, vec3(0.8, 0.9, 1.0), 0.8 * smoothstep(0.13, 0.08, length(vN.xy - vec2(0.28, -0.2))));
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
+      #include <fog_fragment>
     }`,
 });
 
 /** Micio, seduto e rivolto verso +z. Alto circa 1.2. */
-export function createCat({ layers = 18 } = {}) {
+export function createCat({ layers = 15 } = {}) {
   const ginger = '#f58a2c';
   const stripe = '#c9561a';
   const cream = '#fff0d8';
@@ -59,7 +66,7 @@ export function createCat({ layers = 18 } = {}) {
     .paint([0.39, 0.5, 0.07], [0.1, 0.09, 0.1], cream, 0.03);
 
   const group = new THREE.Group();
-  const geometry = clay.bake({ cell: 0.021, occlusion: 0.75, reach: 0.12, floor: 0 });
+  const geometry = clay.bake({ cell: 0.027, occlusion: 0.75, reach: 0.12, floor: 0 });
   const coat = fur(geometry, { length: 0.042, density: 74, layers, droop: 0.35 });
   // Il pelo non fa ombra: la fa una sagoma invisibile, più leggera da disegnare.
   const shadow = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));

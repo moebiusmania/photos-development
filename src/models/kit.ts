@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { painted, type SoftOptions } from '../engine/materials';
 import type { Vec } from '../lib/stage';
 
-export const roundBox = (w: number, h: number, d: number, r = 0.05, segments = 3): THREE.BufferGeometry =>
+/** Scatola con gli spigoli morbidi. Se la curva è minuscola basta un segmento: la differenza non si vede. */
+export const roundBox = (w: number, h: number, d: number, r = 0.05, segments = r < 0.045 ? 1 : 3): THREE.BufferGeometry =>
   new RoundedBoxGeometry(w, h, d, segments, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
 
 /** Tornito, come una gamba di tavolo: punti [raggio, altezza] con gli spigoli smussati. */

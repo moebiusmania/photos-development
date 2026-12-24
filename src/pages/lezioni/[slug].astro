@@ -1,6 +1,7 @@
 ---
 import { LESSONS, lessonNumber, type Lesson } from '../../data/lessons';
 import FilmNav from '../../components/FilmNav.astro';
+import Fotino from '../../components/Fotino.astro';
 import Base from '../../layouts/Base.astro';
 import { url } from '../../lib/url';
 
@@ -66,7 +67,7 @@ const number = lessonNumber(lesson.slug);
 
     <div class="extras">
       <section class="facts" aria-labelledby="lo-sapevi">
-        <h2 id="lo-sapevi">Lo sapevi?</h2>
+        <div class="facts-head"><Fotino pose="ooh" width={150} /><h2 id="lo-sapevi">Lo sapevi?</h2></div>
         {lesson.facts.map((fact) => (
           <div>
             <h3>{fact.title}</h3>
@@ -107,7 +108,7 @@ const number = lessonNumber(lesson.slug);
 
   .panel { display: flex; flex-direction: column; gap: 1.25rem; padding: clamp(1.25rem, 2.4vw, 2.25rem) clamp(1.25rem, 2.4vw, 2.25rem) 0.5rem; background: var(--paper); }
   .question { color: var(--ink-soft); }
-  h1 { font-size: clamp(1.7rem, 2.5vw, 2.35rem); margin-top: 0.2rem; }
+  h1 { font-size: clamp(2.1rem, 3.1vw, 3rem); margin-top: 0.15rem; }
 
   .dots { display: flex; gap: 0.5rem; }
   .dots button { width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 2.5px solid var(--ink); background: transparent; font-weight: 750; }
@@ -119,11 +120,11 @@ const number = lessonNumber(lesson.slug);
   .steps section[hidden] { display: none; }
   .steps section + section:not([hidden]) { margin-top: 2.5rem; }
   .is-running .steps section + section { margin-top: 0; }
-  .steps h2 { font-size: 1.45rem; }
+  .steps h2 { font-size: 1.65rem; }
   .steps h2:focus { outline: none; box-shadow: none; }
 
-  .task { background: var(--tint); color: var(--on-tint); padding: 0.9rem 1.1rem 1.05rem; margin-top: 0.35rem; }
-  .task-state { font: 400 1rem/1.3 var(--display); margin-bottom: 0.25rem; }
+  .task { background: var(--tint); color: var(--on-tint); padding: 1rem 1.35rem 1.15rem; margin-top: 0.35rem; border-radius: 1.5rem; }
+  .task-state { font: 400 1.25rem/1.2 var(--display); margin-bottom: 0.25rem; }
   .is-done .task { background: var(--ok); color: #fff; }
 
   .moves { display: flex; gap: 0.75rem; margin-top: auto; padding-block: 0.75rem calc(0.75rem + 5px); position: sticky; bottom: 0; background: var(--paper); z-index: 2; }
@@ -133,9 +134,11 @@ const number = lessonNumber(lesson.slug);
 
   .extras { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .extras > section { padding: clamp(2rem, 5vw, 4.5rem) var(--gutter); }
-  .extras h2 { font-size: clamp(1.5rem, 2.6vw, 2.2rem); margin-bottom: 1.5rem; }
+  .extras h2 { font-size: clamp(1.8rem, 3.1vw, 2.7rem); margin-bottom: 1.5rem; }
   .extras h3 { font: 750 1.2rem/1.3 var(--body); margin-bottom: 0.35rem; }
   .facts { background: var(--emulsion); display: flex; flex-direction: column; gap: 1.5rem; }
+  .facts-head { display: flex; align-items: center; gap: 1.25rem; }
+  .facts-head :global(.fotino) { width: 6.5rem; height: auto; }
   .facts h2 { margin-bottom: 0; }
   .facts p { max-width: 34rem; }
   .home-lab { background: var(--tint); color: var(--on-tint); }
@@ -145,16 +148,16 @@ const number = lessonNumber(lesson.slug);
   .home-lab ul li::before { content: ''; position: absolute; left: 0; top: 0.3em; width: 1rem; height: 1rem; border: 2.5px solid currentColor; border-radius: 3px; }
   .home-lab ol { list-style: decimal; padding-left: 1.4rem; display: grid; gap: 0.7rem; }
   .home-lab ol ::marker { font-weight: 750; }
-  .warning { margin-top: 1.25rem; padding: 0.8rem 1.1rem; background: #fff; color: var(--ink); }
+  .warning { margin-top: 1.25rem; padding: 0.9rem 1.3rem; border-radius: 1.3rem; background: #fff; color: var(--ink); }
 
   /* Portatili con lo schermo basso: la prova deve restare visibile senza scorrere. */
   @media (min-width: 60.01rem) and (max-height: 53rem) {
     .panel { gap: 0.8rem; font-size: 1.05rem; line-height: 1.42; padding-top: 1.1rem; }
-    h1 { font-size: 1.55rem; }
-    .steps h2 { font-size: 1.2rem; }
+    h1 { font-size: 2rem; }
+    .steps h2 { font-size: 1.4rem; }
     .steps section { gap: 0.6rem; }
     .dots button { width: 2.4rem; height: 2.4rem; }
-    .task { padding: 0.65rem 1rem 0.75rem; }
+    .task { padding: 0.7rem 1.2rem 0.85rem; }
   }
 
   @media (max-width: 60rem) {

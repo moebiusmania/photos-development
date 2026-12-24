@@ -24,6 +24,16 @@ const DEFAULTS: Grade = {
   focus: 10, focusRange: 20, blur: 0,
 };
 
+/** Un mondo ancora in bianco e nero, dove la luce fa tornare i colori. */
+export class Reveal {
+  /** Zone a colori nello spazio: centro e raggio. */
+  readonly places = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0));
+  /** Zone a colori sullo schermo: x e y da 0 a 1, raggio rispetto all'altezza. */
+  readonly spots = Array.from({ length: 2 }, () => new THREE.Vector3(0, 0, 0));
+  /** 1 = colori dappertutto. */
+  everywhere = 0;
+}
+
 /** 2 = tutto, 1 = senza ombre di contatto, 0 = il minimo per i dispositivi lenti. */
 export type Quality = 0 | 1 | 2;
 const RATIO: Record<Quality, number> = { 0: 1, 1: 1.5, 2: 2 };
@@ -38,6 +48,7 @@ const uniformsOf = (quad: FullScreenQuad) => (quad.material as THREE.ShaderMater
 export class Look {
   readonly grade: Grade = { ...DEFAULTS };
   quality: Quality = 2;
+  reveal: Reveal | null = null;
   /** Chiamata quando la qualità scende, per ridimensionare il disegno. */
   onQuality = () => {};
 
@@ -120,10 +131,23 @@ export class Look {
     image: { value: null }, shade: { value: null }, halo: { value: null }, soft: { value: null }, depth: { value: null },
     exposure: { value: 1 }, shading: { value: 0 }, bloom: { value: 0 }, saturation: { value: 1 }, contrast: { value: 1 }, vignette: { value: 0 },
     near: { value: 0.1 }, far: { value: 100 }, focus: { value: new THREE.Vector3() }, aspect: { value: 1 },
+    mono: { value: 0 }, world: { value: new THREE.Matrix4() }, places: { value: new Reveal().places }, spots: { value: new Reveal().spots },
   }, `
     uniform sampler2D image; uniform sampler2D shade; uniform sampler2D halo; uniform sampler2D soft; uniform sampler2D depth;
     uniform float exposure; uniform float shading; uniform float bloom; uniform float saturation; uniform float contrast; uniform float vignette;
     uniform float near; uniform float far; uniform vec3 focus; uniform float aspect;
+    uniform float mono; uniform mat4 world; uniform vec4 places[6]; uniform vec3 spots[2];
+    // Quanto colore c'è qui: il bordo avanza a macchie, come una foto nello sviluppo.
+    float coloured(){
+      float k = 0.0; float z = texture2D(depth, vUv).x;
+      if (z < 1.0) {
+        vec4 h = world * vec4(vec3(vUv, z) * 2.0 - 1.0, 1.0); vec3 p = h.xyz / h.w;
+        float patchy = sin(p.x * 1.7 + sin(p.z * 1.3)) * 0.45 + sin(p.z * 2.3 + p.y * 1.9 + sin(p.x * 2.1)) * 0.35;
+        for (int i = 0; i < 6; i++) k = max(k, smoothstep(0.0, -0.9, distance(p, places[i].xyz) + patchy - places[i].w));
+      }
+      for (int i = 0; i < 2; i++) k = max(k, smoothstep(spots[i].z, spots[i].z * 0.55, length((vUv - spots[i].xy) * vec2(aspect, 1.0))));
+      return k;
+    }
     // Le alte luci si piegano dolcemente e i colori restano pieni (curva «PBR neutral» di Khronos).
     vec3 develop(vec3 c){
       float x = min(c.r, min(c.g, c.b)); c -= x < 0.08 ? x - 6.25 * x * x : 0.04;
@@ -142,6 +166,11 @@ export class Look {
       vec3 tone = sRGBTransferOETF(vec4(max(c, 0.0), 1.0)).rgb;
       tone = mix(vec3(dot(tone, vec3(0.299, 0.587, 0.114))), tone, saturation);
       tone = (tone - 0.5) * contrast + 0.5;
+      if (mono > 0.0) {
+        float grey = dot(tone, vec3(0.299, 0.587, 0.114));
+        vec3 print = mix(vec3(0.13, 0.07, 0.2), vec3(0.985, 0.975, 1.0), smoothstep(-0.02, 1.0, grey));
+        tone = mix(tone, print, mono * (1.0 - coloured()));
+      }
       vec2 away = (vUv - 0.5) * vec2(min(aspect, 1.4), 1.0);
       tone *= 1.0 - vignette * smoothstep(0.25, 1.0, length(away) * 1.25);
       tone += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
@@ -234,6 +263,8 @@ export class Look {
       image: picture.texture, shade: this.shadeSoft.texture, halo: this.mips[0]!.texture, soft: this.soft.texture, depth,
       exposure: grade.exposure, shading, bloom: bloom / MIPS * 2, saturation: grade.saturation, contrast: grade.contrast, vignette: grade.vignette,
       near, far, focus: new THREE.Vector3(grade.focus, grade.focusRange, blur), aspect: camera.aspect,
+      mono: this.reveal ? 1 - this.reveal.everywhere : 0,
+      ...(this.reveal && { world: new THREE.Matrix4().multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse), places: this.reveal.places, spots: this.reveal.spots }),
     });
     renderer.autoClear = autoClear;
   }
