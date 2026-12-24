@@ -5,16 +5,16 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Two quick pushes must not race each other: the newest one wins.
+# One deploy at a time. A deploy that has started is left to finish; of those waiting, the newest wins.
 concurrency:
-  group: deploy-gh-pages
-  cancel-in-progress: true
+  group: pages
+  cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -31,8 +31,20 @@ jobs:
       - run: bun test
       - run: bun run build
 
-      # gh-pages holds only the built site, as a single commit rewritten on every deploy.
-      - name: Publish dist to gh-pages
-        env:
-          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
-        run: bash scripts/publish.sh "$REMOTE" "$GITHUB_SHA"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

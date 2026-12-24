@@ -21,7 +21,7 @@ Progress, photos and the name on the diploma stay in the browser's local storage
 
 ## Development
 
-Requires [Bun](https://bun.sh).
+Requires [Bun](https://bun.sh) 1.5.
 
 ```sh
 bun install
@@ -48,8 +48,8 @@ src/
 
 ## Deploy
 
-`.github/workflows/deploy.yml` runs on every push to `main`: it checks, tests, builds and pushes `dist/` to the `gh-pages` branch.
+`.github/workflows/deploy.yml` runs on every push to `main`: it checks, tests and builds the site, then deploys it straight to GitHub Pages. No branch holds the built files.
 
-One-time setup, after the first run has created the branch: **Settings → Pages → Build and deployment → Deploy from a branch → `gh-pages` / `(root)`**.
+One-time setup: **Settings → Pages → Build and deployment → Source → GitHub Actions**.
 
 If the repository is renamed, or moves to a custom domain, update `site` and `base` in `astro.config.mjs`.
